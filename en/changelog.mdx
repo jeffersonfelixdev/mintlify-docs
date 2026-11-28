@@ -35,18 +35,15 @@ tell when the number creates, follows, mutes, or unfollows a channel. Refer to
 
 </Update>
 
-<Update label="November 2026" description="End of the api.zapperapi.com domain and ZapperHub node for n8n" tags={["API", "n8n"]}>
+<Update label="November 2026" description="The api.zapperhub.com domain and ZapperHub node for n8n" tags={["API", "n8n"]}>
 
-## Attention: the api.zapperapi.com domain responds until June 30, 2027
+## API domain
 
 The instance API responds at `https://api.zapperhub.com`. The previous domain,
-`https://api.zapperapi.com`, serves the same routes until **June 30, 2027**.
-From July 1, 2027, ZapperHub does not guarantee requests to the previous domain.
+`https://api.zapperapi.com`, serves the same routes, with the same key. The
+integrations that use the previous domain continue to operate.
 
-- The responses of `api.zapperapi.com` have the `Deprecation` and `Sunset`
-  headers.
-- Replace `api.zapperapi.com` with `api.zapperhub.com` in each URL. The path,
-  the key, and the body do not change.
+Use `api.zapperhub.com` in new integrations.
 
 See [API domain](/en/definitions/api-domain).
 

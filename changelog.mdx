@@ -34,19 +34,15 @@ informam quando o número cria, segue, silencia ou deixa de seguir um canal. Vej
 
 </Update>
 
-<Update label="Novembro de 2026" description="Fim do domínio api.zapperapi.com e nó da ZapperHub para o n8n" tags={["API", "n8n"]}>
+<Update label="Novembro de 2026" description="Domínio api.zapperhub.com e nó da ZapperHub para o n8n" tags={["API", "n8n"]}>
 
-## Atenção: o domínio api.zapperapi.com atende até 30 de junho de 2027
+## Domínio da API
 
 A API da instância responde em `https://api.zapperhub.com`. O domínio anterior,
-`https://api.zapperapi.com`, atende as mesmas rotas até **30 de junho de 2027**.
-A partir de 1º de julho de 2027, a ZapperHub não garante as requisições para o
-domínio anterior.
+`https://api.zapperapi.com`, atende as mesmas rotas, com a mesma chave. As
+integrações que usam o domínio anterior continuam a funcionar.
 
-- As respostas de `api.zapperapi.com` levam os cabeçalhos `Deprecation` e
-  `Sunset`.
-- Troque `api.zapperapi.com` por `api.zapperhub.com` em cada URL. O caminho, a
-  chave e o corpo não mudam.
+Use `api.zapperhub.com` nas integrações novas.
 
 Veja [Domínio da API](/definitions/dominio-da-api).
 
