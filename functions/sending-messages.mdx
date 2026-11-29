@@ -715,7 +715,7 @@ a resposta é `400`, e `validation` traz o caminho do cartão (por exemplo,
 
 A imagem ou o vídeo de cada cartão vai para a Meta como link, sem upload prévio.
 Se a Meta não conseguir baixar uma mídia, o carrossel não é entregue. A mensagem
-fica com status `failed` (webhook `messages.error`), com o motivo da Meta. A Meta
+fica com status `failed` (webhook `messages.status`), com o motivo da Meta. A Meta
 não informa qual cartão tinha o problema.
 
 ### Como receber o botão tocado
@@ -749,9 +749,62 @@ pela Meta. Crie o template pelo [painel](/painel/templates) ou por
 }
 ```
 
+Em um template com variáveis nomeadas (`parameterFormat` `NAMED`), informe o
+nome de cada variável em `parameter_name`. A ordem não importa.
+
+```json
+{
+  "jid": "5512912345678",
+  "templateName": "confirmacao_pedido",
+  "language": "pt_BR",
+  "components": [
+    {
+      "type": "body",
+      "parameters": [
+        { "type": "text", "parameter_name": "nome", "text": "Maria" },
+        { "type": "text", "parameter_name": "pedido", "text": "8823" }
+      ]
+    }
+  ]
+}
+```
+
 Informe em `components` só o que tem variáveis. Um template sem variáveis
 dispensa o campo. Para saber se a janela com o contato está aberta, use
 `GET /{instanceId}/check-message-window`.
+
+### Listar templates
+
+`GET /{instanceId}/message-templates`
+
+A rota lê os templates da base local, sem consultar a Meta. Filtre por nome com
+`?name=`. Uma instância que nunca sincronizou responde lista vazia.
+
+```json
+{
+  "templates": [
+    {
+      "id": "1234567890",
+      "name": "confirmacao_pedido",
+      "language": "pt_BR",
+      "status": "APPROVED",
+      "category": "UTILITY",
+      "parameterFormat": "NAMED",
+      "rejectedReason": null,
+      "components": [{ "type": "BODY", "text": "Olá {{nome}}, seu pedido {{pedido}} saiu." }]
+    }
+  ]
+}
+```
+
+- `parameterFormat` é `NAMED` ou `POSITIONAL`. Com `NAMED`, envie cada valor com
+  `parameter_name`. Os nomes são os que aparecem entre chaves duplas nos
+  `components`.
+- `rejectedReason` traz o motivo da Meta quando o template foi recusado. Nos
+  outros casos, vem `null`.
+- Só um template com `status` `APPROVED` pode ser enviado. Para saber quando o
+  status muda, assine o evento
+  [`templates.update`](/integrations/webhooks#template-alterado-pela-meta).
 
 ### Consultar um template
 
@@ -774,7 +827,8 @@ API. Use a rota para acompanhar a revisão sem esperar o webhook.
 ```
 
 `rejectedReason` traz o motivo da Meta quando o template foi recusado. Nos outros
-casos, vem `null`. O mesmo motivo chega no webhook de status do template.
+casos, vem `null`. O mesmo motivo chega no evento
+[`templates.update`](/integrations/webhooks#template-alterado-pela-meta).
 
 Um `id` que não existe, ou que pertence a outra conta do WhatsApp Business,
 responde `404` com `code: "TEMPLATE_NOT_FOUND"`.
@@ -958,7 +1012,7 @@ administrador pode excluir mensagens de outros participantes.
 | Template | — | ✅ | — |
 | Reagir | ✅ | ✅ | ✅ |
 | Excluir | ✅ | — | — |
-| Marcar como lida | ✅ | — | — |
+| Marcar como lida | ✅ | ✅ | — |
 | Citar (`quotedMessageId`), exceto botões, lista e cobrança PIX no não oficial | ✅ | ✅ | ⚠️ |
 | Atendimento humano (`humanAgent`) | — | — | ✅ |
 | Status em grupo (`groupStatus`) | ✅ | — | — |

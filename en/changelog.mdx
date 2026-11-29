@@ -3,6 +3,23 @@ title: Changelog
 description: "Changes to the ZapperHub API and notices of behavior changes"
 ---
 
+<Update label="November 2026" description="templates.update event and variables in the template list" tags={["API", "Webhooks"]}>
+
+## Template changed by Meta
+
+On the official connection, the `templates.update` event tells when Meta
+approves, rejects, pauses, or disables a template, changes the content, or
+changes the category. The subscription is opt-in. See
+[Template changed by Meta](/en/integrations/webhooks#template-changed-by-meta).
+
+## Template list
+
+`GET /{instanceId}/message-templates` also returns `parameterFormat` (`NAMED`
+or `POSITIONAL`) and `rejectedReason`. See
+[List templates](/en/functions/sending-messages#list-templates).
+
+</Update>
+
 <Update label="November 2026" description="WhatsApp channels on unofficial connection" tags={["API", "Webhooks", "n8n"]}>
 
 ## WhatsApp channels

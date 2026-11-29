@@ -31,6 +31,7 @@ evento acontece na instância. O webhook substitui a consulta periódica
 | `labels.update` | Uma etiqueta foi criada, editada ou apagada, ou foi posta ou tirada de uma conversa ou mensagem. Só em conexão não oficial, com WhatsApp Business. Assinatura opt-in |
 | `calls.update` | Uma chamada de voz ou vídeo foi recebida, atendida ou encerrada. Em conexão oficial e não oficial |
 | `templates.sync` | Uma sincronização de templates terminou. Só em conexão oficial. Assinatura opt-in |
+| `templates.update` | A Meta mudou o status, o conteúdo ou a categoria de um template. Só em conexão oficial. Assinatura opt-in |
 | `storage.failed` | Uma gravação no storage próprio falhou. Assinatura opt-in |
 | `storage.recovered` | O storage próprio voltou a gravar depois de uma falha. Assinatura opt-in |
 | `comments.upsert` | A conta recebeu um comentário em um post. Só em instância do Instagram |
@@ -748,6 +749,11 @@ O `key.remoteJid` (e o `chatId`) de uma mensagem segue esta ordem:
 mensagens recebidas, nos ecos de mensagens enviadas pelo aparelho e nos
 [status de entrega](#estado-de-entrega-da-mensagem).
 
+Na Cloud API, a conversa nunca chega como LID (`@lid`). A rota
+`POST /{instanceId}/contacts/parse-lid` vale só para conexão não oficial. Para
+consultar o telefone de um BSUID, use
+[Consultar um contato](/functions/contacts#consultar-um-contato).
+
 Tipo: `contacts.identity`
 
 Quando o vínculo muda, a ZapperHub publica este evento em cada instância do mesmo
@@ -854,6 +860,47 @@ Com erro:
 - Com `FAILED`, o evento traz `error`. Os códigos estão em
   [Templates](/painel/templates#resultado-da-sincronizacao-pela-api).
 - A assinatura é opt-in. Inclua `templates.sync` em `subscriptions`.
+
+### Template alterado pela Meta
+
+Tipo: `templates.update`
+
+A ZapperHub publica este evento quando a Meta muda um template: aprova, recusa,
+pausa ou desativa, altera o conteúdo ou troca a categoria. O evento sai em todas
+as instâncias da mesma WABA.
+
+```json
+{
+  "type": "templates.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "change": "status",
+  "template": {
+    "id": "1234567890",
+    "name": "confirmacao_pedido",
+    "language": "pt_BR",
+    "status": "PAUSED",
+    "category": "UTILITY",
+    "parameterFormat": "NAMED",
+    "rejectedReason": null,
+    "components": [{ "type": "BODY", "text": "Olá {{nome}}, seu pedido {{pedido}} saiu." }]
+  },
+  "timestamp": 1794405607
+}
+```
+
+| `change` | O que mudou |
+| --- | --- |
+| `status` | O status da revisão: `APPROVED`, `PENDING`, `REJECTED`, `PAUSED`, `DISABLED`, entre outros |
+| `components` | O conteúdo do template |
+| `category` | A categoria do template |
+
+- `template` traz o template como ficou na base local, no mesmo formato de
+  [Listar templates](/functions/sending-messages#listar-templates).
+- Com `status` `REJECTED`, `rejectedReason` traz o motivo da Meta.
+- Só um template `APPROVED` pode ser enviado. Use o evento para tirar da lista de
+  envio um template que deixou de estar aprovado.
+- Uma entrega repetida da Meta não republica o evento.
+- A assinatura é opt-in. Inclua `templates.update` em `subscriptions`.
 
 ### Storage próprio com falha
 
@@ -1162,6 +1209,37 @@ Quando a ZapperHub conhece o BSUID ou o username do destinatário, o evento traz
 também `bsuid` e `username`. Se o destinatário não tem telefone visível,
 `recipientId` carrega o BSUID.
 
+A Meta aceita o envio e pode falhar depois, minutos ou horas mais tarde. Essa
+falha chega aqui, com `status` `failed` e o `error` da Meta. Ela não chega em
+`messages.error`.
+
+```json
+{
+  "type": "messages.status",
+  "instanceId": "inst_01hxyz1234567890",
+  "messageId": "wamid.HBgNNTUxMjkxMjM0NTY3OBUCABEYEjc0NjcyOTk2MEE1MEJDNTY2AA==",
+  "recipientId": "5512912345678",
+  "status": "failed",
+  "error": {
+    "code": 131047,
+    "title": "Re-engagement message",
+    "message": "Re-engagement message",
+    "error_data": {
+      "details": "Message failed to send because more than 24 hours have passed since the customer last replied to this number."
+    },
+    "href": "https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes/"
+  },
+  "timestamp": 1785312030
+}
+```
+
+- `error.code` é o código da Meta. Exemplos: `131047` (janela de 24 horas
+  fechada), `131026` (destinatário inalcançável), `132000` (número de variáveis
+  diferente do template), `131049` (marketing não entregue pela Meta).
+- O evento não traz `trackId`. O `messageId` é o mesmo `key.id` do
+  `messages.upsert` do envio, que traz o `trackId`. Guarde esse par para ligar a
+  falha ao envio.
+
 ### Falha no envio de mensagens
 
 Tipo: `messages.error`
@@ -1171,6 +1249,10 @@ de envio se esgotam, a ZapperHub publica este evento. Nenhuma mensagem chegou ao
 destinatário. Uma falha intermediária seguida de sucesso não gera o evento.
 
 O evento vale para todos os tipos de mensagem enviados pela API.
+
+Na Cloud API, este evento cobre o envio que a Meta recusa na hora. A falha que a
+Meta informa depois de aceitar o envio chega em
+[`messages.status`](#em-conexao-oficial-cloud-api), com `status` `failed`.
 
 ```json
 {
