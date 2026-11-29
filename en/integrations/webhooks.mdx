@@ -20,6 +20,7 @@ application receives the data at the moment of the event.
 | `messages.status` | The state of a sent message changed. Official connection: sent, delivered, read, or failed. Unofficial connection: delivered, read, or failed |
 | `messages.error` | The send of a message failed permanently |
 | `connection.update` | The instance connection opened or closed |
+| `health.update` | Meta restricted, warned, or banned the account, or changed the messaging limit of the number. Official connection only. Opt-in subscription |
 | `group-participants.update` | Participants joined, left, were promoted, or were demoted in a group. Unofficial connection only |
 | `groups.update` | The name, description, picture, settings, or invite link of a group changed. Unofficial connection only |
 | `groups.upsert` | The number started to participate in a group: it created the group, was added, or joined with an invite. Unofficial connection only |
@@ -188,6 +189,48 @@ removed at Meta or an expired Instagram token.
   "reason": "token_expired"
 }
 ```
+
+### Account and number health
+
+Type: `health.update`
+
+ZapperHub publishes this event when Meta reports a restriction, a violation, or
+a ban of the account, or a change in the messaging limit of the number. The
+event only informs. The instance stays connected, and `connection.update` is not
+published.
+
+```json
+{
+  "type": "health.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "event": "ACCOUNT_RESTRICTION",
+  "kind": "restriction",
+  "restrictions": [
+    {
+      "type": "RESTRICTED_BIZ_INITIATED_MESSAGING",
+      "expiresAt": "2026-11-30T12:00:00.000Z"
+    }
+  ],
+  "timestamp": 1764400000
+}
+```
+
+| `kind` | What Meta reported | Field with the details |
+| --- | --- | --- |
+| `restriction` | The account cannot do an action until `expiresAt`, such as start conversations (`RESTRICTED_BIZ_INITIATED_MESSAGING`) | `restrictions`: list with `type`, `expiresAt` and, when Meta reports it, `remediation` |
+| `violation` | The account violated a WhatsApp policy | `violation.type`, such as `ADULT` |
+| `ban` | The account was scheduled for disabling, disabled, or reinstated | `ban.state`: `SCHEDULE_FOR_DISABLE`, `DISABLE`, or `REINSTATE`; `ban.date` as text, such as `April 17, 2025` |
+| `messaging_limit` | The messaging limit of the number changed | `messagingLimit`: `maxDailyConversations` and, when Meta reports them, `current` and `previous` (`TIER_250`, `TIER_2K`, `TIER_10K`, `TIER_100K`, `TIER_UNLIMITED`) |
+
+- `event` carries the Meta event as it came, for example `ACCOUNT_RESTRICTION`,
+  `DISABLED_UPDATE`, or `THROUGHPUT_UPGRADE`.
+- Restriction, violation, and ban apply to the account (WABA). The event goes to
+  all the instances of the account. The messaging limit applies to one number
+  and goes only to the instance of that number.
+- With `ban.state` `DISABLE`, the account is disabled at Meta and does not send
+  messages.
+- A repeated delivery from Meta does not publish the event again.
+- The subscription is opt-in. Include `health.update` in `subscriptions`.
 
 ### Received messages
 

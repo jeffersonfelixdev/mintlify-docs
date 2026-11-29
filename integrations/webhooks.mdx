@@ -20,6 +20,7 @@ evento acontece na instância. O webhook substitui a consulta periódica
 | `messages.status` | O estado de uma mensagem enviada mudou. Em conexão oficial: enviada, entregue, lida ou falhou. Em conexão não oficial: entregue, lida ou falhou |
 | `messages.error` | O envio de uma mensagem falhou em definitivo |
 | `connection.update` | A conexão da instância abriu ou fechou |
+| `health.update` | A Meta restringiu, advertiu ou baniu a conta, ou mudou o limite de envio do número. Só em conexão oficial. Assinatura opt-in |
 | `group-participants.update` | Participantes entraram, saíram, foram promovidos ou rebaixados em um grupo. Só em conexão não oficial |
 | `groups.update` | Nome, descrição, foto, configurações ou link de convite de um grupo mudaram. Só em conexão não oficial |
 | `groups.upsert` | O número passou a participar de um grupo: criou, foi adicionado ou entrou por convite. Só em conexão não oficial |
@@ -187,6 +188,47 @@ Meta ou um token do Instagram expirado.
   "reason": "token_expired"
 }
 ```
+
+### Saúde da conta e do número
+
+Tipo: `health.update`
+
+A ZapperHub publica este evento quando a Meta informa uma restrição, uma
+violação ou um banimento da conta, ou uma mudança no limite de envio do número.
+O evento só informa. A instância continua conectada, e o `connection.update` não
+é publicado.
+
+```json
+{
+  "type": "health.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "event": "ACCOUNT_RESTRICTION",
+  "kind": "restriction",
+  "restrictions": [
+    {
+      "type": "RESTRICTED_BIZ_INITIATED_MESSAGING",
+      "expiresAt": "2026-11-30T12:00:00.000Z"
+    }
+  ],
+  "timestamp": 1764400000
+}
+```
+
+| `kind` | O que a Meta informou | Campo com os detalhes |
+| --- | --- | --- |
+| `restriction` | A conta não pode fazer uma ação até `expiresAt`, como iniciar conversas (`RESTRICTED_BIZ_INITIATED_MESSAGING`) | `restrictions`: lista com `type`, `expiresAt` e, quando a Meta informa, `remediation` |
+| `violation` | A conta violou uma política do WhatsApp | `violation.type`, como `ADULT` |
+| `ban` | A conta foi marcada para desativação, desativada ou reativada | `ban.state`: `SCHEDULE_FOR_DISABLE`, `DISABLE` ou `REINSTATE`; `ban.date` em texto, como `April 17, 2025` |
+| `messaging_limit` | O limite de envio do número mudou | `messagingLimit`: `maxDailyConversations` e, quando a Meta informa, `current` e `previous` (`TIER_250`, `TIER_2K`, `TIER_10K`, `TIER_100K`, `TIER_UNLIMITED`) |
+
+- `event` traz o evento da Meta como veio, por exemplo `ACCOUNT_RESTRICTION`,
+  `DISABLED_UPDATE` ou `THROUGHPUT_UPGRADE`.
+- Restrição, violação e banimento valem para a conta (WABA). O evento sai em
+  todas as instâncias da conta. O limite de envio vale para um número e sai só
+  na instância desse número.
+- Com `ban.state` `DISABLE`, a conta fica desativada na Meta e não envia mensagens.
+- Uma entrega repetida da Meta não republica o evento.
+- A assinatura é opt-in. Inclua `health.update` em `subscriptions`.
 
 ### Recebimento de mensagens
 
