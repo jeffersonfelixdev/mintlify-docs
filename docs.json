@@ -72,6 +72,8 @@
                   "functions/groups",
                   "functions/communities",
                   "functions/channels",
+                  "functions/labels",
+                  "functions/business",
                   "functions/calls",
                   "functions/softphone"
                 ]
@@ -203,6 +205,8 @@
                   "en/functions/groups",
                   "en/functions/communities",
                   "en/functions/channels",
+                  "en/functions/labels",
+                  "en/functions/business",
                   "en/functions/calls",
                   "en/functions/softphone"
                 ]

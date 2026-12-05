@@ -27,6 +27,8 @@ The API supports these operations on channels:
 - Invite and remove admins, and transfer the channel.
 - Send messages, polls, and questions to a channel.
 - Pin a message and react to a message of a channel.
+- Read the old messages of a channel and mark them as viewed.
+- Subscribe to the live counts of reactions and views of a channel.
 - Get the insights of a channel.
 - Receive the messages of the channels the number follows.
 
@@ -250,6 +252,60 @@ the [payload example](/en/integrations/webhooks#message-received-from-a-channel)
 The channel message goes only to the webhook. It does not go to the
 [message log](/en/panel/message-log), to Chatwoot, or to the AI agent.
 
+## Read the old messages of a channel
+
+Send `GET /{instanceId}/newsletters/{newsletterId}/messages`. The response lists
+the messages from the newest to the oldest.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | Messages per page, from 1 to 100. The default is 20. |
+| `cursor` | The value of `next` from the previous page. Omit it on the first page. |
+
+Each item has these fields:
+
+| Field | Meaning |
+|---|---|
+| `serverId` | The server id of the message. |
+| `timestamp` | The time of publication, in Unix seconds. |
+| `message` | The content, in the same format as `message` in `messages.upsert`. |
+| `reactions` | The reactions, with `emoji` and `count`. |
+| `views` | The views of the message. |
+
+`next` is the cursor of the next page. When `next` is `null`, the page was the
+last. A `cursor` that did not come from `next` gets `400` with the code
+`INVALID_CURSOR`.
+
+## Mark messages as viewed
+
+Send `POST /{instanceId}/newsletters/{newsletterId}/messages/viewed` with the
+`serverId` values of the messages in `serverIds`. Send from 1 to 255 ids. The API
+responds `204`.
+
+The view is added to the `views` count of the message. This route does not mark
+the chat as read.
+
+## Subscribe to the live counts
+
+Send `POST /{instanceId}/newsletters/{newsletterId}/live-updates`. The response
+contains `expiresInSeconds`, the term of the subscription, from 30 to 600
+seconds. WhatsApp sets the term.
+
+During the term, the webhook receives the `newsletters.live_update` event at each
+change in the reactions or in the views of the messages of the channel. After the
+term, the event stops. To continue, subscribe again.
+
+Subscribe to the `newsletters.live_update` event in the webhook. The subscription
+is opt-in.
+
+## If WhatsApp does not respond
+
+If WhatsApp does not respond in time, the API responds `504` with the code
+`UPSTREAM_TIMEOUT`. The API repeats the read of the messages when the
+connection fails, but it does not repeat after a timeout. For the `viewed` and
+`live-updates` routes, the API does not repeat the call. The action can have been
+applied.
+
 ## React to a channel message
 
 Send `POST /{instanceId}/messages/react` with the channel id in `remoteJid` and
@@ -276,6 +332,7 @@ The webhook receives these channel events, when you subscribe to them:
 | `newsletters.upsert` | The number created or started to follow a channel. |
 | `newsletters.update` | The number muted or unmuted a channel. |
 | `newsletters.delete` | The number unfollowed a channel, or the channel was deleted. |
+| `newsletters.live_update` | The reactions or the views of messages of the channel changed, during the term of the [subscription](#subscribe-to-the-live-counts). Opt-in subscription. |
 
 Refer to the [payload examples](/en/integrations/webhooks#channel-events).
 

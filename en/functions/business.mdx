@@ -1,0 +1,253 @@
+---
+title: Business profile, catalog, and orders
+description: "Business profile, cover photo, catalog, and orders of a WhatsApp Business account"
+---
+
+## Description
+
+The business profile is the card of the company on WhatsApp. It has the address,
+description, email, websites, categories, and business hours. The catalog holds
+the products and collections of the account. An order is the list of products
+that a customer sends from the catalog.
+
+The routes are available only for instances connected by QR Code with a
+WhatsApp Business account. An instance of another type receives `422` with the
+code `UNSUPPORTED_FOR_INSTANCE_TYPE`. A personal account receives `422` with the
+code `BUSINESS_ACCOUNT_REQUIRED`.
+
+## Operations
+
+The API lets you do these operations:
+
+- Read and change the business profile.
+- Set and delete the cover photo.
+- List the products and collections of the catalog.
+- Get a received order.
+- Send a product or a product list. Refer to
+  [Send messages](/en/functions/sending-messages#product).
+
+The routes are in the *Business profile* and *Catalog* sections of the
+[API Reference](/en/api-reference).
+
+## Business profile
+
+### Read
+
+`GET /{instanceId}/business-profile`
+
+```json
+{
+  "address": "Rua das Flores, 10",
+  "description": "Coffee shop",
+  "email": "hello@shop.com",
+  "websites": ["https://shop.com"],
+  "categories": [{ "id": "1223", "name": "Coffee" }],
+  "businessHours": {
+    "timezone": "America/Sao_Paulo",
+    "days": [
+      { "day": "mon", "mode": "specific_hours", "open": 480, "close": 1080 },
+      { "day": "sun", "mode": "open_24h", "open": null, "close": null }
+    ]
+  },
+  "coverPhoto": "1234567890"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `address` | Address of the company. Empty when there is none. |
+| `description` | Description of the company. |
+| `email` | Contact email. |
+| `websites` | Websites of the profile, up to 2. |
+| `categories` | Categories of the profile, from 1 to 3. Each one has an `id` and a `name`. |
+| `businessHours` | Time zone and one item for each open day. |
+| `coverPhoto` | Identifier of the cover photo, or `null` without a cover. |
+
+### Change
+
+`PUT /{instanceId}/business-profile`
+
+Send only the fields that change. A field that you omit does not change. The
+response is `204`.
+
+```json
+{
+  "address": "Rua das Flores, 20",
+  "websites": ["https://shop.com", "https://blog.shop.com"],
+  "categories": ["1223"],
+  "businessHours": {
+    "timezone": "America/Sao_Paulo",
+    "days": [
+      { "day": "mon", "mode": "specific_hours", "open": 480, "close": 1080 },
+      { "day": "tue", "mode": "open_24h" }
+    ]
+  }
+}
+```
+
+- `address`, `description`, `email`, and `websites` accept `null` to clear the field.
+- `websites` accepts up to 2 websites.
+- `categories` accepts from 1 to 3 category ids. The ids of the account are in `categories[].id` of the read response.
+- `businessHours.days` has one item for each day of the week. A day without an item is closed.
+- `vertical` is valid only on the Cloud API. On the unofficial connection, the API responds `400`.
+
+Each day of `businessHours.days` has a `mode`:
+
+| `mode` | Meaning |
+|---|---|
+| `specific_hours` | Opens and closes at fixed hours. `open` and `close` are mandatory and different. |
+| `open_24h` | Open all day. Do not send `open` or `close`. |
+| `appointment_only` | Only with an appointment. Do not send `open` or `close`. |
+
+`day` accepts `sun`, `mon`, `tue`, `wed`, `thu`, `fri`, and `sat`. `open` and
+`close` are minutes from 00:00, from 0 to 1439. For example, `480` is 08:00 and
+`1080` is 18:00.
+
+<Warning>
+If WhatsApp does not respond in time, the API responds `504` with the code
+`UPSTREAM_TIMEOUT` and does not repeat the change. The change can be applied.
+Read the profile before you repeat it.
+</Warning>
+
+The route `GET /{instanceId}/connection` returns the same profile in
+`user.businessProfile` (`address`, `description`, `website`, `email`, and
+`category`). `category` is the name of the first category.
+
+## Cover photo
+
+### Set
+
+`PUT /{instanceId}/business-profile/cover-photo`
+
+```json
+{ "url": "https://cdn.shop.com/cover.jpg" }
+```
+
+The API downloads the image from the address and sets it as the cover. The image
+is up to 5 MB. The address must be `http` or `https`.
+
+```json
+{ "coverPhoto": "1234567890" }
+```
+
+### Delete
+
+`DELETE /{instanceId}/business-profile/cover-photo`
+
+The response is `204`. An account without a cover receives `404`.
+
+## Catalog
+
+### List products
+
+`GET /{instanceId}/catalog/products?limit=20`
+
+```json
+{
+  "data": [
+    {
+      "id": "7512345678901",
+      "retailerId": "COFFEE-250",
+      "name": "Coffee 250 g",
+      "description": "Medium roast",
+      "price": 19.9,
+      "salePrice": null,
+      "currency": "BRL",
+      "imageUrl": "https://mmg.whatsapp.net/...",
+      "availability": "in stock",
+      "hidden": false
+    }
+  ],
+  "next": "eyJhIjoiMTIzIn0"
+}
+```
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | Products for each page, from 1 to 100. The default is 20. |
+| `cursor` | Value of `next` from the previous page. Omit it on the first page. |
+| `collectionId` | Lists only the products of one collection. |
+
+`price` and `salePrice` are numbers in the currency of `currency`. For example,
+`19.9` in `BRL` is R$ 19.90. A field without a value is `null`. When `next` is
+`null`, there are no more products.
+
+### List collections
+
+`GET /{instanceId}/catalog/collections?limit=20`
+
+```json
+{
+  "data": [{ "id": "9876543210", "name": "Coffees", "productCount": 3 }],
+  "next": null
+}
+```
+
+`limit` and `cursor` work the same as in the product list. `productCount` counts
+up to 100 products for each collection.
+
+A `cursor` that the API does not recognize receives `400` with the code
+`INVALID_CURSOR`.
+
+## Orders
+
+### Receive the order
+
+When a customer sends an order, the `messages.upsert` webhook has the `order`
+summary next to `message`:
+
+```json
+{
+  "order": {
+    "orderId": "1234567890",
+    "token": "AR...",
+    "itemCount": 2,
+    "total": 39.8,
+    "currency": "BRL"
+  }
+}
+```
+
+### Get the order
+
+`GET /{instanceId}/orders/{orderId}?token={token}`
+
+Use `orderId` and `token` from the `order` summary.
+
+```json
+{
+  "orderId": "1234567890",
+  "createdAt": 1760000000,
+  "currency": "BRL",
+  "subtotal": 39.8,
+  "total": 39.8,
+  "items": [
+    {
+      "productId": "7512345678901",
+      "name": "Coffee 250 g",
+      "price": 19.9,
+      "quantity": 2,
+      "imageUrl": "https://mmg.whatsapp.net/..."
+    }
+  ]
+}
+```
+
+`createdAt` is in seconds since 1970. The values are in the currency of
+`currency`.
+
+## Errors
+
+| Status | Code | Cause |
+|---|---|---|
+| `400` | `INVALID_CURSOR` | The `cursor` is not a value of `next`. |
+| `400` | — | Body outside the schema, or WhatsApp disconnected. |
+| `404` | — | Delete the cover of an account without a cover. |
+| `422` | `UNSUPPORTED_FOR_INSTANCE_TYPE` | The instance is not connected by QR Code. |
+| `422` | `BUSINESS_ACCOUNT_REQUIRED` | The connected account is personal. |
+| `422` | `INSTANCE_NOT_CONNECTED` | The WhatsApp session ended. |
+| `422` | `PROVIDER_REJECTED` | WhatsApp refused the operation. The reason is in `detail`. |
+| `504` | `UPSTREAM_TIMEOUT` | WhatsApp did not respond in time. |
+
+Reads repeat automatically when the network fails or the server is unavailable.
+Changes (profile and cover) do not repeat after a `504`.

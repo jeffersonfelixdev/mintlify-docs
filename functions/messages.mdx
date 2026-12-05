@@ -16,12 +16,19 @@ A ZapperHub envia mensagens para contatos, grupos, comunidades e canais.
 - Nota de voz gerada a partir de um texto
 - Vídeo
 - Documento
-- Contato (vCard)
+- Contato (vCard), um ou vários (vários só em conexão não oficial)
 - Sticker
 - Localização
 - Botões de ação ou de resposta rápida
 - Lista de opções (menu interativo)
-- Enquete de escolha única (apenas em conexão não oficial)
+- Enquete, de escolha única ou múltipla, com prazo e anônima (apenas em conexão não oficial)
+- Voto e resultado de enquete (apenas em conexão não oficial)
+- Evento (apenas em conexão não oficial)
+- Mídia de visualização única, vídeo redondo e imagem em alta definição (apenas em conexão não oficial)
+- Álbum de imagens e vídeos (apenas em conexão não oficial)
+- Convite de grupo (apenas em conexão não oficial)
+- Pacote de figurinhas (apenas em conexão não oficial)
+- Localização ao vivo (apenas em conexão não oficial)
 - Carrossel (apenas em conexão oficial)
 - Template aprovado pela Meta (apenas em conexão oficial)
 
@@ -48,3 +55,10 @@ conseguiu decifrar.
 
 A rota, os campos, os limites e as diferenças entre conexão oficial e não oficial
 de cada tipo estão em [Envio de mensagens](/functions/sending-messages).
+
+## Enquetes no histórico
+
+O histórico passa a registrar a enquete com `type` `POLL`, o resultado com
+`POLL_RESULT` e o evento com `EVENT`. As enquetes gravadas antes dessa mudança
+continuam com `type` `LIST`. Se o seu código lê o histórico para achar enquetes,
+trate os dois valores.

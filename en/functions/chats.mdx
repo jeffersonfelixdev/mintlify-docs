@@ -15,5 +15,29 @@ The API supports these operations on a chat:
 - Mute and unmute notifications.
 - Pin and unpin.
 - Delete.
+- Mark as read and as unread.
 
 The routes are in the *Chat* section of the [API Reference](/api-reference).
+
+## Mark as read and as unread
+
+`PATCH /{instanceId}/chats/read`
+
+```json
+{
+  "jid": "5512912345678",
+  "read": false
+}
+```
+
+The route marks the whole chat as read, or as unread with `read` as `false`. An
+unread chat shows the green dot in the chat list. The API responds `204`, with
+no body.
+
+- The route does not send a read receipt to the contact. For that, use
+  [Mark as read](/en/functions/sending-messages#mark-as-read).
+- Unofficial connection only. On the official connection, the response is `422`
+  with `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+- If the WhatsApp session does not respond in time, the API responds `504` with
+  `code: "UPSTREAM_TIMEOUT"`. The action can have been applied. Check the result
+  before you repeat it.

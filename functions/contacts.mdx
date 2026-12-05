@@ -14,7 +14,8 @@ As rotas desta página consultam e alteram esses dados.
 
 Na conexão não oficial (`device`), as rotas de
 [contatos do aparelho](#contatos-do-aparelho) consultam a agenda sincronizada e
-os dados públicos de uma conta, e assinam a presença de um contato.
+os dados públicos de uma conta, resolvem um username e assinam a presença de um
+contato.
 
 <Note>
 **Escopo dos dados.** Os dados pertencem à empresa (WABA), não a um número. Todas
@@ -297,6 +298,37 @@ A rota consulta no WhatsApp os dados públicos de 1 a 50 contas.
 - Um número sem WhatsApp não vem na resposta. Para conferir se um número tem
   WhatsApp, use `POST /{instanceId}/contacts/check-numbers`.
 
+### Resolver um username
+
+`POST /{instanceId}/contacts/resolve-username`
+
+```json
+{ "username": "@maria", "key": "0042" }
+```
+
+Resposta:
+
+```json
+{
+  "jid": "123456789012345@lid",
+  "lid": "123456789012345@lid",
+  "phone": "5512912345678"
+}
+```
+
+A rota devolve o identificador de quem usa o username no WhatsApp.
+
+| Campo | Regra |
+|---|---|
+| `username` | De 3 a 35 caracteres, com ou sem `@`. |
+| `key` | Opcional. Chave de 4 dígitos. |
+
+- `phone` vem `null` quando a conta não expõe o número.
+- Um username que não existe responde `404`.
+- Algumas contas só se resolvem com a chave de 4 dígitos que o dono do username
+  informa. Sem a chave, a resposta é `422` com `code: "USERNAME_KEY_REQUIRED"`.
+  Envie a rota de novo com `key`.
+
 ### Assinar a presença de um contato
 
 `POST /{instanceId}/contacts/presence/subscribe`
@@ -316,3 +348,36 @@ responde `204`, sem corpo. Cada mudança chega no webhook
 - O aviso só chega se o contato mostra o visto por último e o online na
   privacidade dele.
 - Grupo não tem presença. Um `@g.us` responde `400`.
+
+### Pedir e compartilhar o número de telefone
+
+Um contato identificado por LID oculta o número de telefone. As duas rotas
+abaixo valem só para um LID. Um número de telefone em `contact` recebe `400`.
+
+`POST /{instanceId}/contacts/request-phone`
+
+```json
+{ "contact": "123456789012345@lid" }
+```
+
+A rota pede ao contato que compartilhe o número. O contato vê o pedido e decide
+se aceita. Quando aceita, o webhook
+[`contacts.phone_shared`](/integrations/webhooks#numero-compartilhado) traz o LID
+e o número.
+
+`POST /{instanceId}/contacts/share-phone`
+
+```json
+{ "contact": "123456789012345@lid" }
+```
+
+A rota compartilha o número da conta conectada com o contato.
+
+As duas rotas respondem `200` com o id da mensagem:
+
+```json
+{ "messageId": "3EB0A1B2C3D4E5F6" }
+```
+
+- Se o WhatsApp não responder no prazo, a API responde `504` com o código `UPSTREAM_TIMEOUT` e não repete a chamada.
+- Só em conexão não oficial. Uma instância de outro tipo recebe `422`.

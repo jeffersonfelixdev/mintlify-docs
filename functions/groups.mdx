@@ -26,6 +26,7 @@ A API permite estas operações em grupos:
 - Listar, aprovar e recusar pedidos de entrada.
 - Consultar um convite sem entrar no grupo.
 - Entrar em um grupo pelo convite.
+- Definir e remover a etiqueta de membro da conta.
 - Sair de um grupo.
 
 As rotas estão na seção *Grupos* da [API Reference](/api-reference).
@@ -108,9 +109,18 @@ Envie uma ou mais destas configurações:
 | `restrict` | `true`: só administradores alteram nome, descrição e foto. |
 | `joinApprovalMode` | `true`: quem entra pelo link de convite precisa da aprovação de um administrador. |
 | `ephemeralDuration` | Mensagens temporárias, em segundos: `0` (desligadas), `86400` (24 horas), `604800` (7 dias) ou `7776000` (90 dias). |
+| `memberAddMode` | Quem adiciona membros: `admins` (só administradores) ou `all` (todos os membros). |
 
 A API aplica as configurações nesta ordem: `announce`, `restrict`,
-`joinApprovalMode`, `ephemeralDuration`.
+`joinApprovalMode`, `ephemeralDuration`, `memberAddMode`.
+
+Com `memberAddMode`, a conta precisa ser administradora do grupo. A API confere
+isso antes de aplicar qualquer configuração. Se a conta não é administradora, a
+API responde `403` com o código `NOT_GROUP_ADMIN` e não altera nada.
+
+Se o WhatsApp não responde no prazo, a API responde `504` com o código
+`UPSTREAM_TIMEOUT`. A API não repete a chamada. A configuração pode ter sido
+aplicada. Consulte o grupo antes de enviar de novo.
 
 <Warning>
 Se uma configuração falhar, as configurações anteriores ficam gravadas.
@@ -150,6 +160,25 @@ Para entrar, envie `POST /{instanceId}/groups/join`. A resposta tem dois campos:
 - `pendingApproval`: `true` quando o grupo exige aprovação. Nesse caso, a conta
   só entra no grupo depois que um administrador aprova o pedido.
 
+## Aceitar um convite recebido como mensagem
+
+Quando alguém envia um convite de grupo como mensagem, o evento `messages.upsert`
+traz `groupInvite`. Para entrar no grupo, envie
+`POST /{instanceId}/groups/accept-invite` com estes campos de `groupInvite`:
+
+| Campo | Valor |
+|---|---|
+| `groupId` | `groupInvite.groupId` |
+| `inviteCode` | `groupInvite.inviteCode` |
+| `inviteExpiration` | `groupInvite.inviteExpiration`, em segundos Unix |
+| `inviter` | `groupInvite.inviter` |
+
+A resposta tem os mesmos dois campos de `POST /{instanceId}/groups/join`:
+`groupId` e `pendingApproval`.
+
+Se o convite venceu ou um administrador o revogou, a API responde `400`. Para
+entrar por link de convite, use `POST /{instanceId}/groups/join`.
+
 ## Sair de um grupo
 
 <Warning>
@@ -159,12 +188,38 @@ administrador a adiciona.
 
 Envie `POST /{instanceId}/groups/{groupId}/leave`.
 
+## Etiqueta de membro
+
+A etiqueta de membro aparece ao lado do nome da conta conectada, para os membros
+do grupo. A conta define só a própria etiqueta, e só em um grupo de que participa.
+
+### Definir
+
+`PUT /{instanceId}/groups/{groupId}/member-label`
+
+```json
+{ "label": "Atendimento" }
+```
+
+A etiqueta tem de 2 a 30 caracteres. Fora desse limite, a API responde `400`. A
+resposta é `204`.
+
+### Remover
+
+`DELETE /{instanceId}/groups/{groupId}/member-label`
+
+A resposta é `204`.
+
+Se o WhatsApp não responder no prazo, a API responde `504` com o código
+`UPSTREAM_TIMEOUT` e não repete a chamada. Repita a mesma chamada: o resultado
+é o mesmo. Só em conexão não oficial. Uma instância de outro tipo recebe `422`.
+
 ## Recusa do WhatsApp
 
 Algumas operações exigem que a conta conectada seja administradora do grupo.
 Por exemplo: mudar participantes, obter o link de convite, alterar as
-configurações, tratar pedidos de entrada e, em grupos com edição restrita,
-alterar nome, descrição e foto.
+configurações, definir quem adiciona membros, tratar pedidos de entrada e, em
+grupos com edição restrita, alterar nome, descrição e foto.
 
 Quando o WhatsApp recusa a operação, a API responde `422` com o código
 `PROVIDER_REJECTED`. O motivo está em `detail`.

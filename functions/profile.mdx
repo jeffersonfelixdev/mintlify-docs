@@ -1,12 +1,14 @@
 ---
 title: Perfil e privacidade
-description: "Consultar e alterar a privacidade da conta e definir a presença da conta"
+description: "Consultar e alterar a privacidade, o nome, o link de QR, o público dos status e o timer padrão da conta, e definir a presença da conta"
 ---
 
 ## Descrição
 
 As rotas desta página tratam da conta de WhatsApp conectada à instância: os
-ajustes de privacidade e a presença (online ou offline).
+ajustes de privacidade, o nome do perfil, o link de QR de contato, o público dos
+status, o timer padrão de mensagens temporárias e a presença (online ou
+offline).
 
 As rotas valem só para a conexão não oficial (`device`). Em outro tipo de
 instância, a resposta é `422` com `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
@@ -89,6 +91,79 @@ os contatos. A API responde `204`, sem corpo.
 - Offline, a conta não recebe o evento
   [`presence.update`](/integrations/webhooks#presenca-de-um-contato) dos
   contatos assinados.
+
+## Nome do perfil
+
+`PATCH /{instanceId}/profile/name`
+
+```json
+{ "name": "Loja Maria" }
+```
+
+A rota altera o nome que os contatos veem na conta. O nome tem de 1 a 25
+caracteres. A API responde `204`, sem corpo.
+
+## Link de QR de contato
+
+`GET /{instanceId}/profile/contact-qr`
+
+```json
+{ "link": "https://wa.me/qr/ABC123DEF456" }
+```
+
+Quem abre o link ou escaneia o QR Code do link inicia uma conversa com a conta.
+
+`POST /{instanceId}/profile/contact-qr/reset`
+
+A rota gera um link novo e devolve o link no mesmo formato. **O link anterior
+deixa de funcionar.**
+
+## Quem recebe os status
+
+`GET /{instanceId}/profile/status-privacy`
+
+```json
+{
+  "audience": "contacts_except",
+  "contacts": ["5512912345678@s.whatsapp.net"]
+}
+```
+
+A rota devolve o público padrão dos status da conta, como no aplicativo.
+
+| `audience` | Quem recebe | `contacts` |
+|---|---|---|
+| `contacts` | Todos os contatos. | Vazio. |
+| `contacts_except` | Os contatos, menos os da lista. | Os contatos excluídos. |
+| `only_share_with` | Só os contatos da lista. | Os contatos escolhidos. |
+| `close_friends` | Os amigos próximos. | Os amigos próximos. |
+
+## Timer padrão de mensagens temporárias
+
+`GET /{instanceId}/profile/default-disappearing`
+
+```json
+{ "duration": 604800 }
+```
+
+`PUT /{instanceId}/profile/default-disappearing`
+
+```json
+{ "duration": 604800 }
+```
+
+A duração vai em segundos. A API responde `204` na gravação, sem corpo.
+
+| `duration` | Significado |
+|---|---|
+| `0` | Desligado. |
+| `86400` | 24 horas. |
+| `604800` | 7 dias. |
+| `7776000` | 90 dias. |
+
+- O timer vale para as conversas **novas**. As conversas que já existem não
+  mudam.
+- Outro valor responde `400`.
 
 ## Outras rotas de perfil
 

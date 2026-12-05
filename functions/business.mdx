@@ -1,0 +1,249 @@
+---
+title: Perfil comercial, catálogo e pedidos
+description: "Perfil comercial, foto de capa, catálogo e pedidos de uma conta WhatsApp Business"
+---
+
+## Descrição
+
+O perfil comercial é o cartão da empresa no WhatsApp: endereço, descrição,
+e-mail, sites, categorias e horário de funcionamento. O catálogo reúne os
+produtos e as coleções da conta. Um pedido é a lista de produtos que um cliente
+envia pelo catálogo.
+
+As rotas estão disponíveis só para instâncias conectadas por QR Code com uma
+conta WhatsApp Business. Uma instância de outro tipo recebe `422` com o código
+`UNSUPPORTED_FOR_INSTANCE_TYPE`. Uma conta pessoal recebe `422` com o código
+`BUSINESS_ACCOUNT_REQUIRED`.
+
+## Operações
+
+A API permite estas operações:
+
+- Ler e alterar o perfil comercial.
+- Definir e apagar a foto de capa.
+- Listar os produtos e as coleções do catálogo.
+- Consultar um pedido recebido.
+- Enviar um produto ou uma lista de produtos. Veja
+  [Enviar mensagens](/functions/sending-messages#produto).
+
+As rotas estão nas seções *Perfil comercial* e *Catálogo* da
+[API Reference](/api-reference).
+
+## Perfil comercial
+
+### Ler
+
+`GET /{instanceId}/business-profile`
+
+```json
+{
+  "address": "Rua das Flores, 10",
+  "description": "Loja de café",
+  "email": "oi@loja.com",
+  "websites": ["https://loja.com"],
+  "categories": [{ "id": "1223", "name": "Café" }],
+  "businessHours": {
+    "timezone": "America/Sao_Paulo",
+    "days": [
+      { "day": "mon", "mode": "specific_hours", "open": 480, "close": 1080 },
+      { "day": "sun", "mode": "open_24h", "open": null, "close": null }
+    ]
+  },
+  "coverPhoto": "1234567890"
+}
+```
+
+| Campo | Significado |
+|---|---|
+| `address` | Endereço da empresa. Vazio quando não há. |
+| `description` | Descrição da empresa. |
+| `email` | E-mail de contato. |
+| `websites` | Sites do perfil, até 2. |
+| `categories` | Categorias do perfil, de 1 a 3. Cada uma tem `id` e `name`. |
+| `businessHours` | Fuso horário e um item por dia aberto. |
+| `coverPhoto` | Identificador da foto de capa, ou `null` sem capa. |
+
+### Alterar
+
+`PUT /{instanceId}/business-profile`
+
+Envie só os campos que mudam. Um campo omitido não muda. A resposta é `204`.
+
+```json
+{
+  "address": "Rua das Flores, 20",
+  "websites": ["https://loja.com", "https://blog.loja.com"],
+  "categories": ["1223"],
+  "businessHours": {
+    "timezone": "America/Sao_Paulo",
+    "days": [
+      { "day": "mon", "mode": "specific_hours", "open": 480, "close": 1080 },
+      { "day": "tue", "mode": "open_24h" }
+    ]
+  }
+}
+```
+
+- `address`, `description`, `email` e `websites` aceitam `null` para limpar o campo.
+- `websites` aceita até 2 sites.
+- `categories` aceita de 1 a 3 ids de categoria. Os ids da conta vêm em `categories[].id` da leitura.
+- `businessHours.days` tem um item por dia da semana. Um dia sem item fica fechado.
+- `vertical` vale só na Cloud API. No não oficial, a API responde `400`.
+
+Cada dia de `businessHours.days` tem um `mode`:
+
+| `mode` | Significado |
+|---|---|
+| `specific_hours` | Abre e fecha em horas fixas. `open` e `close` são obrigatórios e diferentes. |
+| `open_24h` | Aberto o dia todo. Não envie `open` nem `close`. |
+| `appointment_only` | Só com hora marcada. Não envie `open` nem `close`. |
+
+`day` aceita `sun`, `mon`, `tue`, `wed`, `thu`, `fri` e `sat`. `open` e `close`
+são minutos desde 00:00, de 0 a 1439. Por exemplo, `480` é 08:00 e `1080` é 18:00.
+
+<Warning>
+Se o WhatsApp não responder no prazo, a API responde `504` com o código
+`UPSTREAM_TIMEOUT` e não repete a alteração. A alteração pode ter sido aplicada.
+Leia o perfil antes de repetir.
+</Warning>
+
+A rota `GET /{instanceId}/connection` devolve o mesmo perfil em
+`user.businessProfile` (`address`, `description`, `website`, `email` e
+`category`). `category` é o nome da primeira categoria.
+
+## Foto de capa
+
+### Definir
+
+`PUT /{instanceId}/business-profile/cover-photo`
+
+```json
+{ "url": "https://cdn.loja.com/capa.jpg" }
+```
+
+A API baixa a imagem do endereço e a define como capa. A imagem tem até 5 MB.
+O endereço tem de ser `http` ou `https`.
+
+```json
+{ "coverPhoto": "1234567890" }
+```
+
+### Apagar
+
+`DELETE /{instanceId}/business-profile/cover-photo`
+
+A resposta é `204`. Uma conta sem capa recebe `404`.
+
+## Catálogo
+
+### Listar produtos
+
+`GET /{instanceId}/catalog/products?limit=20`
+
+```json
+{
+  "data": [
+    {
+      "id": "7512345678901",
+      "retailerId": "CAFE-250",
+      "name": "Café 250 g",
+      "description": "Torra média",
+      "price": 19.9,
+      "salePrice": null,
+      "currency": "BRL",
+      "imageUrl": "https://mmg.whatsapp.net/...",
+      "availability": "in stock",
+      "hidden": false
+    }
+  ],
+  "next": "eyJhIjoiMTIzIn0"
+}
+```
+
+| Parâmetro | Significado |
+|---|---|
+| `limit` | Produtos por página, de 1 a 100. O padrão é 20. |
+| `cursor` | Valor de `next` da página anterior. Omita na primeira página. |
+| `collectionId` | Lista só os produtos de uma coleção. |
+
+`price` e `salePrice` estão na moeda de `currency`, em número. Por exemplo,
+`19.9` em `BRL` é R$ 19,90. Um campo sem valor vem `null`. Quando `next` vem
+`null`, não há mais produtos.
+
+### Listar coleções
+
+`GET /{instanceId}/catalog/collections?limit=20`
+
+```json
+{
+  "data": [{ "id": "9876543210", "name": "Cafés", "productCount": 3 }],
+  "next": null
+}
+```
+
+`limit` e `cursor` funcionam como na lista de produtos. `productCount` conta até
+100 produtos por coleção.
+
+Um `cursor` que a API não reconhece recebe `400` com o código `INVALID_CURSOR`.
+
+## Pedidos
+
+### Receber o pedido
+
+Quando um cliente envia um pedido, o webhook `messages.upsert` traz o resumo
+`order` ao lado de `message`:
+
+```json
+{
+  "order": {
+    "orderId": "1234567890",
+    "token": "AR...",
+    "itemCount": 2,
+    "total": 39.8,
+    "currency": "BRL"
+  }
+}
+```
+
+### Consultar o pedido
+
+`GET /{instanceId}/orders/{orderId}?token={token}`
+
+Use `orderId` e `token` do resumo `order`.
+
+```json
+{
+  "orderId": "1234567890",
+  "createdAt": 1760000000,
+  "currency": "BRL",
+  "subtotal": 39.8,
+  "total": 39.8,
+  "items": [
+    {
+      "productId": "7512345678901",
+      "name": "Café 250 g",
+      "price": 19.9,
+      "quantity": 2,
+      "imageUrl": "https://mmg.whatsapp.net/..."
+    }
+  ]
+}
+```
+
+`createdAt` está em segundos desde 1970. Os valores estão na moeda de `currency`.
+
+## Erros
+
+| Status | Código | Causa |
+|---|---|---|
+| `400` | `INVALID_CURSOR` | O `cursor` não é um valor de `next`. |
+| `400` | — | Corpo fora do schema, ou WhatsApp desconectado. |
+| `404` | — | Apagar a capa de uma conta sem capa. |
+| `422` | `UNSUPPORTED_FOR_INSTANCE_TYPE` | A instância não é conectada por QR Code. |
+| `422` | `BUSINESS_ACCOUNT_REQUIRED` | A conta conectada é pessoal. |
+| `422` | `INSTANCE_NOT_CONNECTED` | A sessão do WhatsApp foi encerrada. |
+| `422` | `PROVIDER_REJECTED` | O WhatsApp recusou a operação. O motivo vem em `detail`. |
+| `504` | `UPSTREAM_TIMEOUT` | O WhatsApp não respondeu no prazo. |
+
+As leituras repetem sozinhas quando a rede falha ou o servidor está
+indisponível. As alterações (perfil e capa) não repetem depois de um `504`.

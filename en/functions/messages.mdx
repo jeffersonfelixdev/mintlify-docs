@@ -16,12 +16,19 @@ ZapperHub sends messages to contacts, groups, communities, and channels.
 - Voice note generated from text
 - Video
 - Document
-- Contact (vCard)
+- Contact (vCard), one or several (several only on an unofficial connection)
 - Sticker
 - Location
 - Action or quick-reply buttons
 - Option list (interactive menu)
-- Single-choice poll (unofficial connection only)
+- Poll, single or multiple choice, timed, and anonymous (unofficial connection only)
+- Poll vote and poll result (unofficial connection only)
+- Event (unofficial connection only)
+- View-once media, round video, and high-definition image (unofficial connection only)
+- Album of images and videos (unofficial connection only)
+- Group invite (unofficial connection only)
+- Sticker pack (unofficial connection only)
+- Live location (unofficial connection only)
 - Carousel (official connection only)
 - Template approved by Meta (official connection only)
 
@@ -50,3 +57,9 @@ could not decrypt.
 The route, the fields, the limits, and the differences between official and
 unofficial connections for each type are in
 [Sending messages](/en/functions/sending-messages).
+
+## Polls in the history
+
+The history now records the poll with `type` `POLL`, the result with
+`POLL_RESULT`, and the event with `EVENT`. Polls stored before this change keep
+`type` `LIST`. If your code reads the history to find polls, handle both values.

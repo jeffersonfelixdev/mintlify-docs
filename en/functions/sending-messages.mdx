@@ -215,6 +215,43 @@ connection. Other connection types ignore the fields.
 }
 ```
 
+### Mention everyone with @all
+
+`mentionAll` uses the native WhatsApp mention of all members. The people who
+receive the notification see `@all` highlighted in the text.
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "message": "@all, the meeting starts at 10 a.m.",
+  "mentionAll": true
+}
+```
+
+- The text must contain `@all`. Otherwise, the API responds `400`.
+- Groups only. A phone number receives `400`.
+- In a group with 33 members or more, the connected account must be an administrator. Otherwise, the API responds `403` with the code `NOT_GROUP_ADMIN` and does not schedule the message. In a group with fewer than 33 members, any member can use it.
+- With `splitMessage`, only the part that has `@all` carries the mention.
+- `mentionAll` cannot be combined with `mentionsEveryone`. The API refuses with `400`.
+- Unofficial connection only. An official instance receives `422` with the code `UNSUPPORTED_FOR_INSTANCE_TYPE`.
+
+### Spoiler
+
+`spoiler` hides the parts marked with `||` until the recipient taps them.
+
+```json
+{
+  "jid": "5512912345678",
+  "message": "The ending is ||the house caught fire||.",
+  "spoiler": true
+}
+```
+
+- Write each hidden part between two pairs of vertical bars: `||part||`.
+- The field applies to text and to the caption of an image and of a video. For media, send `spoiler` with `caption`. Without a caption, the API responds `400`.
+- `spoiler` on audio and on a document receives `400`.
+- Unofficial connection only. An official instance receives `422`.
+
 ### Disappearing message
 
 `expiration` sets the time until the message disappears: `24h`, `7d`, or
@@ -280,8 +317,140 @@ base64, or a data URL.
 | `caption` | Caption. It does not apply to `audio`. |
 | `filename` | File name. Only for `document`. |
 | `mimetype` | MIME type of the file, such as `application/pdf`. Only for `document`. |
+| `viewOnce` | `true` sends the media to be opened one time. It applies to `image`, `video`, and `audio`. Unofficial connection only. |
+| `ptv` | `true` sends the video as a round video. Only for `video`, up to 60 seconds. Unofficial connection only. |
+| `hd` | `true` sends the image in high definition. Only for `image` with a longest side of at least 2560 px. Unofficial connection only. |
 
-## Audio (voice note)
+### View once, round video, and high definition
+
+These three fields change how the recipient receives the media.
+
+- **`viewOnce`:** the recipient opens the media one time. Audio goes as a voice note.
+- **`ptv`:** the video shows in a circle, as a video message. A video longer than 60 seconds fails without a send, and the `messages.error` webhook reports it.
+- **`hd`:** the recipient receives a reduced version, then the original.
+
+Rules:
+
+- The API rejects these combinations with `400`: `viewOnce` with `hd`, `viewOnce` with `ptv`, `ptv` on media that is not a video, `hd` on media that is not an image, and `viewOnce` on `document`.
+- None of the three applies with `groupStatus`, to channels, or to broadcast lists.
+- `viewOnce` does not apply to the number of the instance itself.
+- An official (Cloud API) or Instagram instance receives `422` with the code `UNSUPPORTED_FOR_INSTANCE_TYPE`.
+
+<Note>
+Received view-once media opens only on the phone. The API delivers a notice in the `messages.undecryptable` webhook, and the request for an unavailable message does not recover it.
+</Note>
+
+## Album
+
+`POST /{instanceId}/messages/album`
+
+An album groups several images and videos in one message. Each media item shows in the conversation, in the order of the list.
+
+```json
+{
+  "jid": "5512912345678",
+  "caption": "March trip",
+  "items": [
+    { "mediaType": "image", "media": "https://exemplo.com/1.jpg" },
+    { "mediaType": "video", "media": "https://exemplo.com/2.mp4" }
+  ]
+}
+```
+
+| Field | Note |
+| --- | --- |
+| `items` | List of media, 2 to 30. Each item has `mediaType` (`image` or `video`) and `media` (URL, base64, or data URL). |
+| `caption` | Album caption. It goes on the first media item. |
+
+Rules:
+
+- With `caption`, the album has 2 to 30 media items. Without `caption`, it has 4 to 30.
+- A quantity outside these limits receives `400`.
+- The route accepts `quotedMessageId`, `mentions`, `forwarded`, `trackId`, and `trackSource`.
+- Unofficial connection only. An official instance receives `422`. A channel or broadcast list receives `400`.
+
+Each media item generates one `messages.upsert` webhook, with `associatedMessageId` equal to the id of the album message. A media item that fails generates a `messages.error` and does not stop the others.
+
+## Group invite
+
+`POST /{instanceId}/messages/group-invite`
+
+The route sends the invite of a group as a message, with the name and the photo of the group.
+
+```json
+{
+  "jid": "5512912345678",
+  "groupId": "120363000000000001@g.us",
+  "caption": "Join the class group"
+}
+```
+
+- The connected account must be an administrator of the group. If not, the API responds `403` with the code `NOT_GROUP_ADMIN`.
+- A group that does not exist, or that the account is not a member of, receives `404`.
+- Unofficial connection only. An official instance receives `422`.
+
+## Sticker pack
+
+`POST /{instanceId}/messages/sticker-pack`
+
+The route sends a sticker pack. The API converts each image to the sticker format.
+
+```json
+{
+  "jid": "5512912345678",
+  "name": "Class",
+  "publisher": "Downtown Store",
+  "stickers": [
+    { "media": "https://exemplo.com/a.png", "emojis": ["😀"] },
+    { "media": "https://exemplo.com/b.png" }
+  ],
+  "trayIcon": "https://exemplo.com/icone.png"
+}
+```
+
+| Field | Note |
+| --- | --- |
+| `name` | Name of the pack, 1 to 128 characters. |
+| `publisher` | Author of the pack, 1 to 128 characters. |
+| `stickers` | Stickers of the pack, 1 to 60. Each has `media` and, optionally, up to 3 `emojis`. |
+| `trayIcon` | Icon of the pack. Without it, the API uses the first sticker. |
+
+Rules:
+
+- The files of the pack add up to 61 MB at most. Above this, the send fails without a send, and the `messages.error` webhook reports it.
+- Unofficial connection only. An official instance receives `422`.
+
+## Live location
+
+A live location shares the position for a set time. Unofficial connection only. An official instance receives `422`.
+
+**Start:** `POST /{instanceId}/messages/live-location`
+
+```json
+{
+  "jid": "5512912345678",
+  "latitude": -23.1791,
+  "longitude": -45.8872,
+  "durationSeconds": 900,
+  "caption": "On my way"
+}
+```
+
+`durationSeconds` is from 1 to 28800 (8 hours). `latitude` is from -90 to 90 and `longitude` is from -180 to 180. The response contains `jobId`. The message id comes in the `messages.upsert` webhook.
+
+**Update the position:** `PATCH /{instanceId}/messages/live-location/{messageId}`
+
+```json
+{
+  "jid": "5512912345678",
+  "latitude": -23.18,
+  "longitude": -45.89
+}
+```
+
+- The response is `204`.
+- After the end of the duration, or after the live location ends, the API responds `400`.
+- A `messageId` that does not exist receives `404`.
 
 `POST /{instanceId}/messages/audio`
 
@@ -365,6 +534,24 @@ object to vCard 3.0 before the send. Only `fn` (full name) is required.
 }
 ```
 
+### Several contacts
+
+To send several contacts in one message, use `vcards` instead of `vcard`.
+
+```json
+{
+  "jid": "5512912345678",
+  "vcards": [
+    { "fn": "John Doe", "tel": [{ "value": "+5512912345678" }] },
+    { "fn": "Jane Roe", "tel": [{ "value": "+5512987654321" }] }
+  ]
+}
+```
+
+- `vcards` has 2 to 257 contacts. The cards add up to 64 KB at most.
+- Send `vcard` or `vcards`, never both. Outside these limits, the API responds `400`.
+- `vcards` applies only to an unofficial connection. An official instance receives `422`.
+
 ## Poll
 
 `POST /{instanceId}/messages/poll`
@@ -377,19 +564,118 @@ object to vCard 3.0 before the send. Only `fn` (full name) is required.
 }
 ```
 
-The poll is single choice: each person votes for one option. The route queues
-the send and responds like the other sends, with `status: "scheduled"` and
-`jobId`.
+By default the poll is single choice: each person votes for one option. The
+route queues the send and responds like the other sends, with
+`status: "scheduled"` and `jobId`.
 
 | Field | Rule |
 |---|---|
 | `name` | Question. From 1 to 255 characters. |
 | `options` | From 2 to 12 options, each with up to 100 characters. Repeated options are refused. |
+| `multipleAnswers` | `true` lets each person choose more than one option. The default is `false`. |
+| `endsAt` | End of the voting, in ISO 8601 and in the future. After it, the app does not accept votes. |
+| `hideVoters` | `true` hides the name of who voted. The default is `false`. |
 
+- In a group with disappearing messages, `endsAt` must be within their duration.
+  If it is past that duration, the response is `400`. In a one-to-one chat, the
+  API does not check: in a chat with disappearing messages, the poll disappears
+  after their duration, even if the deadline is longer.
 - Unofficial connection only. On the official connection, the response is
   `422` with `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
 - The votes arrive in the `messages.update` webhook with `update.kind`
   `poll_vote`. See [Poll vote](/en/integrations/webhooks#poll-vote-device).
+
+### Vote in a poll
+
+`POST /{instanceId}/messages/poll/vote`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "pollMessageId": "3EB0C7A1B2D3E4F5A6B7",
+  "participant": "123456789012345@lid",
+  "options": ["Tuesday"]
+}
+```
+
+The route votes, changes the vote, or removes the vote in a poll that the
+instance sent or received. The vote goes out at once, without the queue. The API
+responds `204`, with no body.
+
+- `pollMessageId` is the `key.id` of the poll.
+- `options` carries the text of the options, as in the poll. An empty list
+  removes the vote. A new vote replaces the previous one.
+- `participant` is the author of the poll. In a group, send it only when the poll
+  is from another person and is not in the history of the instance. Without it,
+  the API responds `400`.
+- With an option that is not in the poll, or with more options than the poll
+  accepts, the API responds `400`. The API makes this check when it knows the
+  options of the poll.
+- If the instance does not have the secret of the poll, the API responds `422`
+  with `code: "POLL_NOT_FOUND"`.
+- If the WhatsApp session does not respond in time, the API responds `504` with
+  `code: "UPSTREAM_TIMEOUT"`. The vote can have been applied. Check the result
+  before you repeat it.
+- Unofficial connection only.
+
+### Poll result
+
+`POST /{instanceId}/messages/poll/result`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "pollMessageId": "3EB0C7A1B2D3E4F5A6B7",
+  "name": "Which day is best for the meeting?",
+  "options": [
+    { "name": "Monday", "votes": 4 },
+    { "name": "Tuesday", "votes": 7 },
+    { "name": "Wednesday", "votes": 2 }
+  ]
+}
+```
+
+The route sends the result card of a poll. The API does not store votes: the
+counts come from you. The route queues the send and responds with
+`status: "scheduled"` and `jobId`.
+
+- `options` carries from 2 to 12 options. `votes` is an integer, zero or more.
+- `pollMessageId` is optional. With it, the result quotes the poll.
+- Unofficial connection only.
+
+## Event
+
+`POST /{instanceId}/messages/event`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "name": "Team barbecue",
+  "description": "Bring a drink.",
+  "startsAt": "2026-12-20T18:00:00-03:00",
+  "endsAt": "2026-12-20T22:00:00-03:00",
+  "location": "Ana's house"
+}
+```
+
+The route sends an event to a number or group. It queues the send and responds
+with `status: "scheduled"` and `jobId`.
+
+| Field | Rule |
+|---|---|
+| `name` | Name of the event. From 1 to 100 characters. |
+| `description` | Optional. Up to 2048 characters. |
+| `startsAt` | Start, in ISO 8601 and in the future. |
+| `endsAt` | Optional. End, in ISO 8601, after `startsAt`. |
+| `location` | Optional. Name of the place, up to 256 characters. |
+
+- In a group with disappearing messages, `startsAt` and `endsAt` must be within
+  their duration. If they are past that duration, the response is `400`. In a
+  one-to-one chat, the API does not check.
+- The answers "going", "maybe", and "not going" arrive in the `messages.update`
+  webhook with `update.kind` `event_response`. See
+  [Event response](/en/integrations/webhooks#event-response-device).
+- Unofficial connection only.
 
 ## Buttons
 
@@ -500,6 +786,71 @@ The `rowId` of the chosen option comes back in the `messages.upsert` webhook, in
 both channels. See
 [Option chosen in a list message](/en/integrations/webhooks#option-chosen-in-a-list-message).
 For this reason, the `rowId` must be unique in the whole message.
+
+## Product
+
+`POST /{instanceId}/messages/product`
+
+The route sends the card of a product from the catalog of the account.
+
+```json
+{
+  "jid": "5512912345678",
+  "productId": "7512345678901",
+  "body": "Look at this coffee",
+  "footer": "Coffee Shop"
+}
+```
+
+- `productId` is the `id` from `GET /{instanceId}/catalog/products`. The product must exist in the catalog of the account.
+- `body` and `footer` are optional.
+- The route accepts `quotedMessageId`, `forwarded`, `trackId`, and `trackSource`.
+- Unofficial connection only, with a WhatsApp Business account. An official instance receives `422`. A personal account receives `422` with the code `BUSINESS_ACCOUNT_REQUIRED`.
+
+The `messages.upsert` webhook has the `product` summary next to `message`, for a
+sent message and for a received message:
+
+```json
+{
+  "product": {
+    "productId": "7512345678901",
+    "title": "Coffee 250 g",
+    "price": 19.9,
+    "currency": "BRL",
+    "businessOwner": "5512912345678@s.whatsapp.net"
+  }
+}
+```
+
+## Product list
+
+`POST /{instanceId}/messages/product-list`
+
+The route sends a list of products from the catalog, in sections.
+
+```json
+{
+  "jid": "5512912345678",
+  "title": "Our coffees",
+  "body": "Choose yours",
+  "footer": "Coffee Shop",
+  "buttonText": "See products",
+  "headerProductId": "7512345678901",
+  "sections": [
+    { "title": "Ground", "productIds": ["7512345678901", "7512345678902"] },
+    { "title": "Whole bean", "productIds": ["7512345678903"] }
+  ]
+}
+```
+
+- The list has from 1 to 10 sections and up to 30 products in total.
+- `headerProductId` is the product whose image shows in the header. It must be in one of the sections.
+- `footer` is optional.
+- The route accepts `quotedMessageId`, `forwarded`, `trackId`, and `trackSource`.
+- Unofficial connection only, with a WhatsApp Business account.
+
+A received list arrives in `message.listMessage` with the `productList` summary
+(`title` and `sections` with `productIds`) next to `message`.
 
 ## PIX charge
 
@@ -1032,11 +1383,30 @@ webhook.
 }
 ```
 
-The route changes the text of a text message that the instance sent. The edit
+The route changes the text of a text message that the instance sent, or the
+caption of an image, a video, or a document that the instance sent. The edit
 goes out at once, without the queue. The API responds `204`, with no body.
+
+To edit the caption of a media message, send `target` as `caption`:
+
+```json
+{
+  "jid": "5512912345678",
+  "id": "3EB0C7A1B2D3E4F5A6B7",
+  "text": "Corrected caption",
+  "target": "caption"
+}
+```
 
 - `jid` is the chat of the message, the same number or group used in the send.
 - `id` is the `key.id` of the `messages.upsert` of the send.
+- `text` is the new text, or the new caption when `target` is `caption`.
+- `target` is `text` or `caption`. Without `target`, the API looks in the
+  history of the instance: an image, a video, and a document edit the caption,
+  and the other types edit the text.
+- `mediaType` (`image`, `video`, or `document`) is required only when `target`
+  is `caption` and the message is not in the history of the instance. Without
+  it, the API responds `400`.
 - Send the edit within 15 minutes after the send, the same limit as the app.
   The recipient ignores an edit that arrives more than 20 minutes after the
   send.
@@ -1062,8 +1432,109 @@ goes out at once, without the queue. The API responds `204`, with no body.
 Enter the `key` exactly as received in the webhook. `remoteJid` and `id`
 identify the message. The API responds `204`, with no body.
 
-The account can delete only messages that it sent. In groups, an admin can delete
-messages from other participants.
+The account deletes the messages that it sent. In a group, the admin also
+deletes the message of another participant:
+
+```json
+{
+  "key": {
+    "remoteJid": "120363012345678901@g.us",
+    "fromMe": false,
+    "id": "3EB0C7A1B2D3E4F5A6B7",
+    "participant": "123456789012345@lid"
+  }
+}
+```
+
+- Send `key.fromMe` as `false`, or `key.participant` with the author.
+- If the message is not in the history of the instance, `key.participant` is
+  required. Use the value that arrived in the webhook.
+- Delete within 2 days and 12 hours after the send. After that limit, the API
+  responds `400`.
+- If the account is not an admin of the group, the API responds `403` with
+  `code: "NOT_GROUP_ADMIN"`.
+- Deleting as an admin is for the unofficial connection only. On the official
+  connection, the response is `422` with `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+
+## Pin a message
+
+`POST /{instanceId}/messages/pin`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "messageId": "3EB0C7A1B2D3E4F5A6B7",
+  "duration": "7d"
+}
+```
+
+The route pins a message at the top of the chat. The API responds `204`, with no
+body.
+
+- `jid` is the chat of the message.
+- `messageId` is the `key.id` of the message, as it arrives in the events.
+- `duration` is `24h`, `7d`, or `30d`. After this time, WhatsApp unpins the
+  message.
+- `participant` is the author of the message. In a group, send it only when the
+  message is not from the account and is not in the history of the instance.
+  Without it, the API responds `400`.
+- In a group where only admins edit the information or send messages, the
+  account must be an admin. If it is not, the API responds `403` with
+  `code: "NOT_GROUP_ADMIN"`.
+- WhatsApp limits the pinned messages of each chat. When you pin above the
+  limit, WhatsApp unpins the oldest message.
+- A view-once message cannot be pinned.
+- Unofficial connection only.
+
+To unpin, use `POST /{instanceId}/messages/unpin` with `jid`, `messageId`, and
+`participant`. The admin rule is the same.
+
+## Keep a message in the chat
+
+`POST /{instanceId}/messages/keep`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "messageId": "3EB0C7A1B2D3E4F5A6B7",
+  "keep": true
+}
+```
+
+In a chat with disappearing messages, the route stops a message from
+disappearing. With `keep` as `false`, the message disappears again. The API
+responds `204`, with no body.
+
+- `jid`, `messageId`, and `participant` follow the rules of
+  [Pin a message](#pin-a-message).
+- In a group without disappearing messages, the API responds `400`. In a
+  one-to-one chat, the API does not check: use the route only in a chat with
+  disappearing messages.
+- Unofficial connection only.
+
+## Star a message
+
+`POST /{instanceId}/messages/star`
+
+```json
+{
+  "jid": "5512912345678",
+  "messageId": "3EB0C7A1B2D3E4F5A6B7",
+  "starred": true
+}
+```
+
+The route stars a message, or removes the star with `starred` as `false`. The
+star applies to the account and shows on all of its devices. The API responds
+`204`, with no body.
+
+- `jid`, `messageId`, and `participant` follow the rules of
+  [Pin a message](#pin-a-message).
+- Unofficial connection only.
+
+On the three routes, if the WhatsApp session does not respond in time, the API
+responds `504` with `code: "UPSTREAM_TIMEOUT"`. The action can have been
+applied. Check the result before you repeat it.
 
 ## Request an unavailable message
 
@@ -1105,18 +1576,36 @@ event. The API responds `204`, with no body.
 | Sticker (only `image/webp` on the Cloud API) | ✅ | ✅ | — |
 | Location | ✅ | ✅ | — |
 | Contact | ✅ | ✅ | — |
+| Several contacts (`vcards`) | ✅ | — | — |
+| View once, round video, and high definition | ✅ | — | — |
+| Album | ✅ | — | — |
+| Group invite | ✅ | — | — |
+| Sticker pack | ✅ | — | — |
+| Live location | ✅ | — | — |
 | Buttons | ✅ | ✅ | — |
 | Option list | ✅ | ✅ | — |
+| Catalog product | ✅ | — | — |
+| Product list | ✅ | — | — |
 | PIX charge | ✅ | ✅ | — |
 | Poll | ✅ | — | — |
+| Multiple-choice, timed, or anonymous poll | ✅ | — | — |
+| Vote in a poll | ✅ | — | — |
+| Poll result | ✅ | — | — |
+| Event | ✅ | — | — |
 | Carousel | — | ✅ | — |
 | Template | — | ✅ | — |
 | React | ✅ | ✅ | ✅ |
 | Delete | ✅ | — | — |
-| Edit text | ✅ | — | — |
+| Delete as admin | ✅ | — | — |
+| Edit text or caption | ✅ | — | — |
+| Pin and unpin | ✅ | — | — |
+| Keep in the chat | ✅ | — | — |
+| Star | ✅ | — | — |
 | Request an unavailable message | ✅ | — | — |
 | Mark as read | ✅ | ✅ | — |
 | Quote (`quotedMessageId`), except buttons, list, and PIX charge on unofficial | ✅ | ✅ | ⚠️ |
 | Human agent (`humanAgent`) | — | — | ✅ |
 | Group status (`groupStatus`) | ✅ | — | — |
 | Forwarded (`forwarded`) | ✅ | — | — |
+| Mention everyone (`mentionAll`) | ✅ | — | — |
+| Spoiler (`spoiler`) | ✅ | — | — |

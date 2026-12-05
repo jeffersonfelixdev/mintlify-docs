@@ -211,6 +211,43 @@ outros tipos de conexão ignoram os campos.
 }
 ```
 
+### Mencionar todos com @all
+
+`mentionAll` usa a menção nativa do WhatsApp a todos os membros. Quem recebe a
+notificação vê o `@all` destacado no texto.
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "message": "@all, a reunião começa às 10h.",
+  "mentionAll": true
+}
+```
+
+- O texto precisa conter `@all`. Senão, a API responde `400`.
+- Só em grupo. Um número de telefone recebe `400`.
+- Em grupo com 33 membros ou mais, a conta precisa ser administradora. Senão, a API responde `403` com o código `NOT_GROUP_ADMIN` e não agenda o envio. Em grupo com menos de 33 membros, qualquer membro pode usar.
+- Com `splitMessage`, só a parte que tem `@all` leva a menção.
+- `mentionAll` não combina com `mentionsEveryone`. A API recusa com `400`.
+- Só em conexão não oficial. Uma instância oficial recebe `422` com o código `UNSUPPORTED_FOR_INSTANCE_TYPE`.
+
+### Spoiler
+
+`spoiler` esconde os trechos marcados com `||` até o destinatário tocar neles.
+
+```json
+{
+  "jid": "5512912345678",
+  "message": "O final é ||a casa pegou fogo||.",
+  "spoiler": true
+}
+```
+
+- Escreva cada trecho oculto entre dois pares de barras verticais: `||trecho||`.
+- O campo vale no texto e na legenda de imagem e de vídeo. Na mídia, envie `spoiler` junto com `caption`. Sem legenda, a API responde `400`.
+- `spoiler` em áudio e em documento recebe `400`.
+- Só em conexão não oficial. Uma instância oficial recebe `422`.
+
 ### Mensagem temporária
 
 `expiration` define o tempo até a mensagem desaparecer: `24h`, `7d` ou `90d`.
@@ -274,8 +311,140 @@ data URL.
 | `caption` | Legenda. Não se aplica a `audio`. |
 | `filename` | Nome do arquivo. Só para `document`. |
 | `mimetype` | Tipo MIME do arquivo, como `application/pdf`. Só para `document`. |
+| `viewOnce` | `true` envia a mídia para abrir uma única vez. Vale para `image`, `video` e `audio`. Só em conexão não oficial. |
+| `ptv` | `true` envia o vídeo como vídeo redondo. Só para `video`, com até 60 segundos. Só em conexão não oficial. |
+| `hd` | `true` envia a imagem em alta definição. Só para `image` com o lado maior de pelo menos 2560 px. Só em conexão não oficial. |
 
-## Áudio (nota de voz)
+### Visualização única, vídeo redondo e alta definição
+
+Estes três campos mudam a forma como o destinatário recebe a mídia.
+
+- **`viewOnce`:** o destinatário abre a mídia uma vez. O áudio sai como nota de voz.
+- **`ptv`:** o vídeo aparece em um círculo, como um vídeo de recado. O vídeo com mais de 60 segundos falha sem enviar, e o webhook `messages.error` avisa.
+- **`hd`:** o destinatário recebe uma versão reduzida e, em seguida, o original.
+
+Regras:
+
+- A API recusa com `400` as combinações `viewOnce` com `hd`, `viewOnce` com `ptv`, `ptv` em mídia que não é vídeo, `hd` em mídia que não é imagem e `viewOnce` em `document`.
+- Nenhum dos três vale com `groupStatus`, em canais ou em listas de transmissão.
+- `viewOnce` não vale para o número da própria instância.
+- Uma instância oficial (Cloud API) ou do Instagram recebe `422` com o código `UNSUPPORTED_FOR_INSTANCE_TYPE`.
+
+<Note>
+A mídia de visualização única recebida só abre no celular. A API entrega um aviso no webhook `messages.undecryptable`, e o pedido de mensagem indisponível não a recupera.
+</Note>
+
+## Álbum
+
+`POST /{instanceId}/messages/album`
+
+O álbum agrupa várias imagens e vídeos em uma mensagem. Cada mídia aparece na conversa, na ordem da lista.
+
+```json
+{
+  "jid": "5512912345678",
+  "caption": "Viagem de março",
+  "items": [
+    { "mediaType": "image", "media": "https://exemplo.com/1.jpg" },
+    { "mediaType": "video", "media": "https://exemplo.com/2.mp4" }
+  ]
+}
+```
+
+| Campo | Observação |
+| --- | --- |
+| `items` | Lista de mídias, de 2 a 30. Cada item tem `mediaType` (`image` ou `video`) e `media` (URL, base64 ou data URL). |
+| `caption` | Legenda do álbum. Vai na primeira mídia. |
+
+Regras:
+
+- Com `caption`, o álbum tem de 2 a 30 mídias. Sem `caption`, tem de 4 a 30.
+- Quantidade fora desses limites recebe `400`.
+- A rota aceita `quotedMessageId`, `mentions`, `forwarded`, `trackId` e `trackSource`.
+- Só em conexão não oficial. Uma instância oficial recebe `422`. Canal e lista de transmissão recebem `400`.
+
+Cada mídia gera um webhook `messages.upsert`, com `associatedMessageId` igual ao id da mensagem do álbum. A mídia que falha gera um `messages.error` e não impede as outras.
+
+## Convite de grupo
+
+`POST /{instanceId}/messages/group-invite`
+
+A rota envia o convite de um grupo como mensagem, com o nome e a foto do grupo.
+
+```json
+{
+  "jid": "5512912345678",
+  "groupId": "120363000000000001@g.us",
+  "caption": "Entre no grupo da turma"
+}
+```
+
+- A conta conectada tem de ser administradora do grupo. Senão, a API responde `403` com o código `NOT_GROUP_ADMIN`.
+- Um grupo que não existe, ou do qual a conta não participa, recebe `404`.
+- Só em conexão não oficial. Uma instância oficial recebe `422`.
+
+## Pacote de figurinhas
+
+`POST /{instanceId}/messages/sticker-pack`
+
+A rota envia um pacote de figurinhas. A API converte cada imagem para o formato de figurinha.
+
+```json
+{
+  "jid": "5512912345678",
+  "name": "Turma",
+  "publisher": "Loja Centro",
+  "stickers": [
+    { "media": "https://exemplo.com/a.png", "emojis": ["😀"] },
+    { "media": "https://exemplo.com/b.png" }
+  ],
+  "trayIcon": "https://exemplo.com/icone.png"
+}
+```
+
+| Campo | Observação |
+| --- | --- |
+| `name` | Nome do pacote, de 1 a 128 caracteres. |
+| `publisher` | Autor do pacote, de 1 a 128 caracteres. |
+| `stickers` | Figurinhas do pacote, de 1 a 60. Cada uma tem `media` e, opcionalmente, até 3 `emojis`. |
+| `trayIcon` | Ícone do pacote. Sem ele, a API usa a primeira figurinha. |
+
+Regras:
+
+- O conjunto de arquivos do pacote tem no máximo 61 MB. Acima disso, o envio falha sem enviar, e o webhook `messages.error` avisa.
+- Só em conexão não oficial. Uma instância oficial recebe `422`.
+
+## Localização ao vivo
+
+A localização ao vivo compartilha a posição por um tempo definido. Só em conexão não oficial. Uma instância oficial recebe `422`.
+
+**Iniciar:** `POST /{instanceId}/messages/live-location`
+
+```json
+{
+  "jid": "5512912345678",
+  "latitude": -23.1791,
+  "longitude": -45.8872,
+  "durationSeconds": 900,
+  "caption": "A caminho"
+}
+```
+
+`durationSeconds` vai de 1 a 28800 (8 horas). `latitude` vai de -90 a 90 e `longitude` de -180 a 180. A resposta traz `jobId`. O id da mensagem chega no webhook `messages.upsert`.
+
+**Atualizar a posição:** `PATCH /{instanceId}/messages/live-location/{messageId}`
+
+```json
+{
+  "jid": "5512912345678",
+  "latitude": -23.18,
+  "longitude": -45.89
+}
+```
+
+- A resposta é `204`.
+- Depois do fim da duração, ou depois do encerramento, a API responde `400`.
+- Um `messageId` que não existe recebe `404`.
 
 `POST /{instanceId}/messages/audio`
 
@@ -359,6 +528,24 @@ para vCard 3.0 antes do envio. Só `fn` (nome completo) é obrigatório.
 }
 ```
 
+### Vários contatos
+
+Para enviar vários contatos em uma só mensagem, use `vcards` no lugar de `vcard`.
+
+```json
+{
+  "jid": "5512912345678",
+  "vcards": [
+    { "fn": "John Doe", "tel": [{ "value": "+5512912345678" }] },
+    { "fn": "Jane Roe", "tel": [{ "value": "+5512987654321" }] }
+  ]
+}
+```
+
+- `vcards` tem de 2 a 257 contatos. Os cartões somados têm no máximo 64 KB.
+- Envie `vcard` ou `vcards`, nunca os dois. Fora desses limites, a API responde `400`.
+- `vcards` só vale em conexão não oficial. Uma instância oficial recebe `422`.
+
 ## Enquete
 
 `POST /{instanceId}/messages/poll`
@@ -371,18 +558,117 @@ para vCard 3.0 antes do envio. Só `fn` (nome completo) é obrigatório.
 }
 ```
 
-A enquete é de escolha única: cada pessoa vota em uma opção. A rota enfileira o
-envio e responde como os outros envios, com `status: "scheduled"` e `jobId`.
+Por padrão a enquete é de escolha única: cada pessoa vota em uma opção. A rota
+enfileira o envio e responde como os outros envios, com `status: "scheduled"` e
+`jobId`.
 
 | Campo | Regra |
 |---|---|
 | `name` | Pergunta. De 1 a 255 caracteres. |
 | `options` | De 2 a 12 opções, cada uma com até 100 caracteres. Opções repetidas são recusadas. |
+| `multipleAnswers` | `true` permite escolher mais de uma opção. O padrão é `false`. |
+| `endsAt` | Fim da votação, em ISO 8601 e no futuro. Depois dele, o aplicativo não aceita voto. |
+| `hideVoters` | `true` esconde o nome de quem votou. O padrão é `false`. |
 
+- Em grupo com mensagens temporárias, `endsAt` fica dentro da duração delas. Se
+  passa dessa duração, a resposta é `400`. Em conversa individual, a API não
+  confere: numa conversa com mensagens temporárias, a enquete some na duração
+  delas, mesmo que o prazo seja maior.
 - Só em conexão não oficial. Na conexão oficial, a resposta é `422` com
   `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
 - Os votos chegam no webhook `messages.update` com `update.kind` `poll_vote`.
   Veja [Voto em enquete](/integrations/webhooks#voto-em-enquete-device).
+
+### Votar numa enquete
+
+`POST /{instanceId}/messages/poll/vote`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "pollMessageId": "3EB0C7A1B2D3E4F5A6B7",
+  "participant": "123456789012345@lid",
+  "options": ["Terça"]
+}
+```
+
+A rota vota, troca o voto ou retira o voto numa enquete que a instância enviou
+ou recebeu. O voto sai na hora, sem fila. A API responde `204`, sem corpo.
+
+- `pollMessageId` é o `key.id` da enquete.
+- `options` traz o texto das opções, como na enquete. Uma lista vazia retira o
+  voto. Um novo voto substitui o anterior.
+- `participant` é o autor da enquete. Em grupo, envie só quando a enquete é de
+  outra pessoa e não está no histórico da instância. Sem ele, a API responde
+  `400`.
+- Com uma opção que não existe na enquete, ou com mais opções do que a enquete
+  aceita, a API responde `400`. A API faz essa conferência quando conhece as
+  opções da enquete.
+- Se a instância não tem o segredo da enquete, a API responde `422` com
+  `code: "POLL_NOT_FOUND"`.
+- Se a sessão do WhatsApp não responde a tempo, a API responde `504` com
+  `code: "UPSTREAM_TIMEOUT"`. O voto pode ter sido aplicado. Confira o resultado
+  antes de repetir.
+- Só em conexão não oficial.
+
+### Resultado da enquete
+
+`POST /{instanceId}/messages/poll/result`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "pollMessageId": "3EB0C7A1B2D3E4F5A6B7",
+  "name": "Qual dia é melhor para a reunião?",
+  "options": [
+    { "name": "Segunda", "votes": 4 },
+    { "name": "Terça", "votes": 7 },
+    { "name": "Quarta", "votes": 2 }
+  ]
+}
+```
+
+A rota envia o cartão de resultado de uma enquete. A API não guarda votos: as
+contagens vêm de você. A rota enfileira o envio e responde com `status: "scheduled"`
+e `jobId`.
+
+- `options` traz de 2 a 12 opções. `votes` é um número inteiro, zero ou maior.
+- `pollMessageId` é opcional. Com ele, o resultado cita a enquete.
+- Só em conexão não oficial.
+
+## Evento
+
+`POST /{instanceId}/messages/event`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "name": "Churrasco da equipe",
+  "description": "Traga uma bebida.",
+  "startsAt": "2026-12-20T18:00:00-03:00",
+  "endsAt": "2026-12-20T22:00:00-03:00",
+  "location": "Casa da Ana"
+}
+```
+
+A rota envia um evento para um número ou grupo. Ela enfileira o envio e responde
+com `status: "scheduled"` e `jobId`.
+
+| Campo | Regra |
+|---|---|
+| `name` | Nome do evento. De 1 a 100 caracteres. |
+| `description` | Opcional. Até 2048 caracteres. |
+| `startsAt` | Início, em ISO 8601 e no futuro. |
+| `endsAt` | Opcional. Fim, em ISO 8601, depois de `startsAt`. |
+| `location` | Opcional. Nome do local, até 256 caracteres. |
+
+- Em grupo com mensagens temporárias, `startsAt` e `endsAt` ficam dentro da
+  duração delas. Se passam dessa duração, a resposta é `400`. Em conversa
+  individual, a API não confere.
+- As respostas "vou", "talvez" e "não vou" chegam no webhook `messages.update` com
+  `update.kind` `event_response`. Veja
+  [Resposta a evento](/integrations/webhooks#resposta-a-evento-device).
+- Só em conexão não oficial.
 
 ## Botões
 
@@ -492,6 +778,71 @@ O `rowId` da opção escolhida volta no webhook `messages.upsert`, em
 dois canais. Veja
 [Escolha de opção em mensagem de lista](/integrations/webhooks#escolha-de-opcao-em-mensagem-de-lista).
 Por isso o `rowId` deve ser único em toda a mensagem.
+
+## Produto
+
+`POST /{instanceId}/messages/product`
+
+A rota envia o cartão de um produto do catálogo da conta.
+
+```json
+{
+  "jid": "5512912345678",
+  "productId": "7512345678901",
+  "body": "Olha este café",
+  "footer": "Loja do Café"
+}
+```
+
+- `productId` é o `id` de `GET /{instanceId}/catalog/products`. O produto tem de existir no catálogo da conta.
+- `body` e `footer` são opcionais.
+- A rota aceita `quotedMessageId`, `forwarded`, `trackId` e `trackSource`.
+- Só em conexão não oficial, com uma conta WhatsApp Business. Uma instância oficial recebe `422`. Uma conta pessoal recebe `422` com o código `BUSINESS_ACCOUNT_REQUIRED`.
+
+O webhook `messages.upsert` traz o resumo `product` ao lado de `message`, tanto
+no envio quanto na mensagem recebida:
+
+```json
+{
+  "product": {
+    "productId": "7512345678901",
+    "title": "Café 250 g",
+    "price": 19.9,
+    "currency": "BRL",
+    "businessOwner": "5512912345678@s.whatsapp.net"
+  }
+}
+```
+
+## Lista de produtos
+
+`POST /{instanceId}/messages/product-list`
+
+A rota envia uma lista de produtos do catálogo, em seções.
+
+```json
+{
+  "jid": "5512912345678",
+  "title": "Nossos cafés",
+  "body": "Escolha o seu",
+  "footer": "Loja do Café",
+  "buttonText": "Ver produtos",
+  "headerProductId": "7512345678901",
+  "sections": [
+    { "title": "Moídos", "productIds": ["7512345678901", "7512345678902"] },
+    { "title": "Em grãos", "productIds": ["7512345678903"] }
+  ]
+}
+```
+
+- A lista tem de 1 a 10 seções e até 30 produtos no total.
+- `headerProductId` é o produto cuja imagem ilustra o cabeçalho. Ele tem de estar em uma das seções.
+- `footer` é opcional.
+- A rota aceita `quotedMessageId`, `forwarded`, `trackId` e `trackSource`.
+- Só em conexão não oficial, com uma conta WhatsApp Business.
+
+A lista recebida chega em `message.listMessage` com o resumo `productList`
+(`title` e `sections` com `productIds`) ao lado de `message`.
 
 ## Cobrança PIX
 
@@ -1011,11 +1362,30 @@ webhook [`messages.status`](/integrations/webhooks#estado-de-entrega-da-mensagem
 }
 ```
 
-A rota troca o texto de uma mensagem de texto enviada pela instância. A edição
-sai na hora, sem fila. A API responde `204`, sem corpo.
+A rota troca o texto de uma mensagem de texto, ou a legenda de uma imagem,
+de um vídeo ou de um documento, enviada pela instância. A edição sai na hora,
+sem fila. A API responde `204`, sem corpo.
+
+Para editar a legenda de uma mídia, envie `target` igual a `caption`:
+
+```json
+{
+  "jid": "5512912345678",
+  "id": "3EB0C7A1B2D3E4F5A6B7",
+  "text": "Legenda corrigida",
+  "target": "caption"
+}
+```
 
 - `jid` é a conversa da mensagem, o mesmo número ou grupo usado no envio.
 - `id` é o `key.id` do `messages.upsert` do envio.
+- `text` é o texto novo, ou a legenda nova quando `target` é `caption`.
+- `target` é `text` ou `caption`. Sem `target`, a API consulta o histórico da
+  instância: imagem, vídeo e documento editam a legenda, e os outros tipos
+  editam o texto.
+- `mediaType` (`image`, `video` ou `document`) é obrigatório só quando `target`
+  é `caption` e a mensagem não está no histórico da instância. Sem ele, a API
+  responde `400`.
 - Envie a edição em até 15 minutos depois do envio, o mesmo prazo do aplicativo.
   O destinatário ignora uma edição que chega mais de 20 minutos depois do envio.
 - A rota publica `messages.update` com `update.kind` `edited`. Veja
@@ -1040,8 +1410,107 @@ sai na hora, sem fila. A API responde `204`, sem corpo.
 Informe a `key` exatamente como recebida no webhook. `remoteJid` e `id`
 identificam a mensagem. A API responde `204`, sem corpo.
 
-A conta só pode excluir mensagens que ela mesma enviou. Em grupos, um
-administrador pode excluir mensagens de outros participantes.
+A conta exclui as mensagens que ela mesma enviou. Em grupo, o administrador
+também exclui a mensagem de outro participante:
+
+```json
+{
+  "key": {
+    "remoteJid": "120363012345678901@g.us",
+    "fromMe": false,
+    "id": "3EB0C7A1B2D3E4F5A6B7",
+    "participant": "123456789012345@lid"
+  }
+}
+```
+
+- Envie `key.fromMe` igual a `false`, ou `key.participant` com o autor.
+- Se a mensagem não está no histórico da instância, `key.participant` é
+  obrigatório. Use o valor que chegou no webhook.
+- Exclua em até 2 dias e 12 horas depois do envio. Depois desse prazo, a API
+  responde `400`.
+- Se a conta não é administradora do grupo, a API responde `403` com
+  `code: "NOT_GROUP_ADMIN"`.
+- A exclusão como administrador vale só em conexão não oficial. Na conexão
+  oficial, a resposta é `422` com `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+
+## Fixar uma mensagem
+
+`POST /{instanceId}/messages/pin`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "messageId": "3EB0C7A1B2D3E4F5A6B7",
+  "duration": "7d"
+}
+```
+
+A rota fixa uma mensagem no alto da conversa. A API responde `204`, sem corpo.
+
+- `jid` é a conversa da mensagem.
+- `messageId` é o `key.id` da mensagem, como chega nos eventos.
+- `duration` é `24h`, `7d` ou `30d`. Depois desse tempo, o WhatsApp desafixa a
+  mensagem.
+- `participant` é o autor da mensagem. Envie em grupo só quando a mensagem não é
+  da conta e não está no histórico da instância. Sem ele, a API responde `400`.
+- Em grupo em que só os administradores editam as informações ou enviam
+  mensagens, a conta precisa ser administradora. Se não é, a API responde `403`
+  com `code: "NOT_GROUP_ADMIN"`.
+- O WhatsApp limita as mensagens fixadas de cada conversa. Ao passar do limite,
+  ele desafixa a mais antiga.
+- Uma mensagem de visualização única não pode ser fixada.
+- Só em conexão não oficial.
+
+Para desafixar, use `POST /{instanceId}/messages/unpin` com `jid`, `messageId` e
+`participant`. A regra de administrador é a mesma.
+
+## Manter uma mensagem na conversa
+
+`POST /{instanceId}/messages/keep`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "messageId": "3EB0C7A1B2D3E4F5A6B7",
+  "keep": true
+}
+```
+
+Em uma conversa com mensagens temporárias, a rota impede que uma mensagem
+desapareça. Com `keep` igual a `false`, a mensagem volta a desaparecer. A API
+responde `204`, sem corpo.
+
+- `jid`, `messageId` e `participant` seguem as regras de
+  [Fixar uma mensagem](#fixar-uma-mensagem).
+- Em grupo sem mensagens temporárias, a API responde `400`. Em conversa
+  individual, a API não confere: use a rota só em conversa com mensagens
+  temporárias.
+- Só em conexão não oficial.
+
+## Favoritar uma mensagem
+
+`POST /{instanceId}/messages/star`
+
+```json
+{
+  "jid": "5512912345678",
+  "messageId": "3EB0C7A1B2D3E4F5A6B7",
+  "starred": true
+}
+```
+
+A rota favorita uma mensagem, ou tira a marca com `starred` igual a `false`. A
+marca vale para a conta e aparece em todos os aparelhos dela. A API responde
+`204`, sem corpo.
+
+- `jid`, `messageId` e `participant` seguem as regras de
+  [Fixar uma mensagem](#fixar-uma-mensagem).
+- Só em conexão não oficial.
+
+Nas três rotas, se a sessão do WhatsApp não responde a tempo, a API responde
+`504` com `code: "UPSTREAM_TIMEOUT"`. A ação pode ter sido aplicada. Confira o
+resultado antes de repetir.
 
 ## Pedir uma mensagem indisponível
 
@@ -1083,18 +1552,36 @@ responde `204`, sem corpo.
 | Sticker (só `image/webp` na Cloud API) | ✅ | ✅ | — |
 | Localização | ✅ | ✅ | — |
 | Contato | ✅ | ✅ | — |
+| Vários contatos (`vcards`) | ✅ | — | — |
+| Visualização única, vídeo redondo e alta definição | ✅ | — | — |
+| Álbum | ✅ | — | — |
+| Convite de grupo | ✅ | — | — |
+| Pacote de figurinhas | ✅ | — | — |
+| Localização ao vivo | ✅ | — | — |
 | Botões | ✅ | ✅ | — |
 | Lista de opções | ✅ | ✅ | — |
+| Produto do catálogo | ✅ | — | — |
+| Lista de produtos | ✅ | — | — |
 | Cobrança PIX | ✅ | ✅ | — |
 | Enquete | ✅ | — | — |
+| Enquete múltipla, com prazo ou anônima | ✅ | — | — |
+| Votar numa enquete | ✅ | — | — |
+| Resultado de enquete | ✅ | — | — |
+| Evento | ✅ | — | — |
 | Carrossel | — | ✅ | — |
 | Template | — | ✅ | — |
 | Reagir | ✅ | ✅ | ✅ |
 | Excluir | ✅ | — | — |
-| Editar texto | ✅ | — | — |
+| Excluir como administrador | ✅ | — | — |
+| Editar texto ou legenda | ✅ | — | — |
+| Fixar e desafixar | ✅ | — | — |
+| Manter na conversa | ✅ | — | — |
+| Favoritar | ✅ | — | — |
 | Pedir mensagem indisponível | ✅ | — | — |
 | Marcar como lida | ✅ | ✅ | — |
 | Citar (`quotedMessageId`), exceto botões, lista e cobrança PIX no não oficial | ✅ | ✅ | ⚠️ |
 | Atendimento humano (`humanAgent`) | — | — | ✅ |
 | Status em grupo (`groupStatus`) | ✅ | — | — |
 | Encaminhada (`forwarded`) | ✅ | — | — |
+| Menção a todos (`mentionAll`) | ✅ | — | — |
+| Spoiler (`spoiler`) | ✅ | — | — |

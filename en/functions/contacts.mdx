@@ -14,7 +14,8 @@ The routes on this page query and change this data.
 
 On the unofficial connection (`device`), the
 [device contacts](#device-contacts) routes query the synced contact list and the
-public data of an account, and subscribe to the presence of a contact.
+public data of an account, resolve a username, and subscribe to the presence of
+a contact.
 
 <Note>
 **Data scope.** The data belongs to the business (WABA), not to a number. All
@@ -299,6 +300,38 @@ The route queries WhatsApp for the public data of 1 to 50 accounts.
 - A number without WhatsApp is not in the response. To check if a number has
   WhatsApp, use `POST /{instanceId}/contacts/check-numbers`.
 
+### Resolve a username
+
+`POST /{instanceId}/contacts/resolve-username`
+
+```json
+{ "username": "@maria", "key": "0042" }
+```
+
+Response:
+
+```json
+{
+  "jid": "123456789012345@lid",
+  "lid": "123456789012345@lid",
+  "phone": "5512912345678"
+}
+```
+
+The route returns the identifier of the person who uses the username on
+WhatsApp.
+
+| Field | Rule |
+|---|---|
+| `username` | From 3 to 35 characters, with or without `@`. |
+| `key` | Optional. Key of 4 digits. |
+
+- `phone` is `null` when the account does not expose the number.
+- A username that does not exist responds `404`.
+- Some accounts resolve only with the 4-digit key that the owner of the
+  username gives. Without the key, the response is `422` with
+  `code: "USERNAME_KEY_REQUIRED"`. Send the route again with `key`.
+
 ### Subscribe to the presence of a contact
 
 `POST /{instanceId}/contacts/presence/subscribe`
@@ -318,3 +351,36 @@ API responds `204`, with no body. Each change arrives in the
 - The notice arrives only if the contact shows the last seen and the online
   status in their privacy settings.
 - A group has no presence. A `@g.us` responds `400`.
+
+### Request and share the phone number
+
+A contact identified by LID hides the phone number. The two routes below apply
+only to a LID. A phone number in `contact` receives `400`.
+
+`POST /{instanceId}/contacts/request-phone`
+
+```json
+{ "contact": "123456789012345@lid" }
+```
+
+The route asks the contact to share the number. The contact sees the request
+and decides if they accept. When they accept, the
+[`contacts.phone_shared`](/en/integrations/webhooks#shared-phone-number)
+webhook has the LID and the number.
+
+`POST /{instanceId}/contacts/share-phone`
+
+```json
+{ "contact": "123456789012345@lid" }
+```
+
+The route shares the number of the connected account with the contact.
+
+Both routes respond `200` with the id of the message:
+
+```json
+{ "messageId": "3EB0A1B2C3D4E5F6" }
+```
+
+- If WhatsApp does not respond in time, the API responds `504` with the code `UPSTREAM_TIMEOUT` and does not repeat the call.
+- Unofficial connection only. An instance of another type receives `422`.

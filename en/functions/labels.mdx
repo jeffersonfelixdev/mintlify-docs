@@ -1,0 +1,208 @@
+---
+title: Labels and quick replies
+description: "Chat labels and quick replies of a WhatsApp Business account"
+---
+
+## Description
+
+A label tags chats to keep them organized, for example *New customer* or
+*Payment pending*. A quick reply is a ready-made text, opened by a shortcut
+typed in the chat.
+
+The routes are available only for instances connected by QR Code with a
+WhatsApp Business account. An instance of a different type receives `422` with
+the code `UNSUPPORTED_FOR_INSTANCE_TYPE`. A personal account receives `422`
+with the code `BUSINESS_ACCOUNT_REQUIRED`.
+
+## Operations
+
+The API supports these operations:
+
+- List, create, change, and delete labels.
+- List the chats of a label.
+- Add a label to a chat and remove it.
+- List the labels of a chat.
+- List, create, change, and delete quick replies.
+- Receive the `labels.update` and `quick_replies.update` events when another
+  device of the account changes a label or a quick reply.
+
+The routes are in the *Etiquetas* and *Respostas rápidas* sections of the
+[API Reference](/api-reference).
+
+## Labels
+
+### List
+
+`GET /{instanceId}/labels`
+
+To see only the labels of one chat, send `jid`:
+
+`GET /{instanceId}/labels?jid=5512912345678`
+
+```json
+{
+  "data": [
+    {
+      "id": "3",
+      "name": "New customer",
+      "color": 2,
+      "predefinedId": null,
+      "active": true
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Label identifier. |
+| `name` | Label name. |
+| `color` | Color index. |
+| `predefinedId` | Set on the labels that WhatsApp Business already includes. It is `null` on the labels the account created. |
+| `active` | Shows whether the label is in use. |
+
+### Create
+
+`POST /{instanceId}/labels`
+
+```json
+{
+  "name": "New customer",
+  "color": 2
+}
+```
+
+The response is `201` with `id`, `name`, and `color`.
+
+| Field | Rule |
+|---|---|
+| `name` | From 1 to 100 characters. |
+| `color` | Index from 1 to 9 or from 11 to 21. |
+
+The account accepts up to 20 labels of its own. The labels that WhatsApp
+Business already includes do not count. With 20 labels of its own, the account
+receives `400` on creation.
+
+### Change and delete
+
+`PATCH /{instanceId}/labels/{labelId}` changes only the fields sent and
+responds `200` with the label.
+
+`DELETE /{instanceId}/labels/{labelId}` deletes the label and responds `204`.
+The label is also removed from all chats.
+
+A label that does not exist on the instance receives `404`.
+
+### Chats of a label
+
+`GET /{instanceId}/labels/{labelId}/chats?limit=50`
+
+```json
+{
+  "data": [
+    { "jid": "5512912345678@s.whatsapp.net", "labeledAt": 1763920800000 }
+  ],
+  "next": null
+}
+```
+
+- The list starts with the chat that was labeled the longest time ago.
+- `labeledAt` is in milliseconds since 1970.
+- `limit` goes from 1 to 100. The default is 50.
+- For the next page, send `next` in `cursor`. When `next` is `null`, there are
+  no more chats. An invalid `cursor` receives `400` with the code
+  `INVALID_CURSOR`.
+
+### Add and remove the label of a chat
+
+`POST /{instanceId}/labels/{labelId}/chats`
+
+```json
+{
+  "jid": "5512912345678"
+}
+```
+
+`DELETE /{instanceId}/labels/{labelId}/chats/{jid}`
+
+Both routes respond `204`. The `jid` is a number, a LID, or a group id. A
+number without a suffix receives `@s.whatsapp.net`.
+
+## Quick replies
+
+### List
+
+`GET /{instanceId}/quick-replies?limit=50`
+
+```json
+{
+  "data": [
+    {
+      "id": "1",
+      "shortcut": "price",
+      "message": "The price is $10.00.",
+      "keywords": ["cost"]
+    }
+  ],
+  "next": null
+}
+```
+
+The list follows the alphabetical order of the shortcut. `limit` and `cursor`
+work as in the list of chats of a label.
+
+### Create
+
+`POST /{instanceId}/quick-replies`
+
+```json
+{
+  "shortcut": "price",
+  "message": "The price is $10.00.",
+  "keywords": ["cost"]
+}
+```
+
+The response is `201` with `id`, `shortcut`, `message`, and `keywords`.
+
+| Field | Rule |
+|---|---|
+| `shortcut` | From 1 to 25 letters or digits. Unique in the account. |
+| `message` | From 1 to 4096 characters. |
+| `keywords` | Optional. Up to 10 keywords of up to 100 characters. |
+
+A shortcut that already exists in the account receives `409`.
+
+### Change and delete
+
+`PATCH /{instanceId}/quick-replies/{replyId}` changes only the fields sent and
+responds `200` with the quick reply. Changing the shortcut to one that already
+exists receives `409`.
+
+`DELETE /{instanceId}/quick-replies/{replyId}` responds `204`.
+
+A quick reply that does not exist on the instance receives `404`.
+
+## Errors
+
+| Status | Code | Cause |
+|---|---|---|
+| `400` | `INVALID_CURSOR` | The `cursor` did not come from a response of this route. |
+| `404` | | The label or the quick reply does not exist on the instance. |
+| `409` | | The shortcut already exists in the account. |
+| `422` | `UNSUPPORTED_FOR_INSTANCE_TYPE` | The instance is not connected by QR Code. |
+| `422` | `BUSINESS_ACCOUNT_REQUIRED` | The connected account is personal. |
+| `422` | `PROVIDER_REJECTED` | WhatsApp refused the operation. The reason is in `detail`. |
+| `504` | `UPSTREAM_TIMEOUT` | The session did not respond in time. The change can have been applied: read the list before you repeat it. |
+
+## Events
+
+When another device of the account, or the API itself, changes a label or a
+quick reply, the instance publishes an event. Include the types in the
+`subscriptions` of the webhook:
+
+- `labels.update`: a label was created, edited, or deleted, or was added to or
+  removed from a chat.
+- `quick_replies.update`: a quick reply was created, edited, or deleted.
+
+The formats are in [Webhooks](/en/integrations/webhooks).

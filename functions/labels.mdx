@@ -1,0 +1,208 @@
+---
+title: Etiquetas e respostas rápidas
+description: "Etiquetas de conversa e respostas rápidas de uma conta WhatsApp Business"
+---
+
+## Descrição
+
+Uma etiqueta marca conversas para organizá-las, por exemplo *Novo cliente* ou
+*Pagamento pendente*. Uma resposta rápida é um texto pronto, aberto por um
+atalho digitado na conversa.
+
+As rotas estão disponíveis só para instâncias conectadas por QR Code com uma
+conta WhatsApp Business. Uma instância de outro tipo recebe `422` com o código
+`UNSUPPORTED_FOR_INSTANCE_TYPE`. Uma conta pessoal recebe `422` com o código
+`BUSINESS_ACCOUNT_REQUIRED`.
+
+## Operações
+
+A API permite estas operações:
+
+- Listar, criar, alterar e apagar etiquetas.
+- Listar as conversas de uma etiqueta.
+- Pôr e tirar uma etiqueta de uma conversa.
+- Listar as etiquetas de uma conversa.
+- Listar, criar, alterar e apagar respostas rápidas.
+- Receber os eventos `labels.update` e `quick_replies.update` quando outro
+  aparelho da conta muda uma etiqueta ou uma resposta rápida.
+
+As rotas estão nas seções *Etiquetas* e *Respostas rápidas* da
+[API Reference](/api-reference).
+
+## Etiquetas
+
+### Listar
+
+`GET /{instanceId}/labels`
+
+Para ver só as etiquetas de uma conversa, envie `jid`:
+
+`GET /{instanceId}/labels?jid=5512912345678`
+
+```json
+{
+  "data": [
+    {
+      "id": "3",
+      "name": "Novo cliente",
+      "color": 2,
+      "predefinedId": null,
+      "active": true
+    }
+  ]
+}
+```
+
+| Campo | Significado |
+|---|---|
+| `id` | Identificador da etiqueta. |
+| `name` | Nome da etiqueta. |
+| `color` | Índice da cor. |
+| `predefinedId` | Preenchido nas etiquetas que o WhatsApp Business já traz. É `null` nas etiquetas criadas pela conta. |
+| `active` | Indica se a etiqueta está em uso. |
+
+### Criar
+
+`POST /{instanceId}/labels`
+
+```json
+{
+  "name": "Novo cliente",
+  "color": 2
+}
+```
+
+A resposta é `201` com `id`, `name` e `color`.
+
+| Campo | Regra |
+|---|---|
+| `name` | De 1 a 100 caracteres. |
+| `color` | Índice de 1 a 9 ou de 11 a 21. |
+
+A conta aceita até 20 etiquetas próprias. As etiquetas que o WhatsApp Business
+já traz não entram nessa conta. Com 20 etiquetas próprias, a criação recebe
+`400`.
+
+### Alterar e apagar
+
+`PATCH /{instanceId}/labels/{labelId}` muda só os campos enviados e responde
+`200` com a etiqueta.
+
+`DELETE /{instanceId}/labels/{labelId}` apaga a etiqueta e responde `204`. A
+etiqueta sai também de todas as conversas.
+
+Uma etiqueta que não existe na instância recebe `404`.
+
+### Conversas de uma etiqueta
+
+`GET /{instanceId}/labels/{labelId}/chats?limit=50`
+
+```json
+{
+  "data": [
+    { "jid": "5512912345678@s.whatsapp.net", "labeledAt": 1763920800000 }
+  ],
+  "next": null
+}
+```
+
+- A lista começa pela conversa etiquetada há mais tempo.
+- `labeledAt` está em milissegundos desde 1970.
+- `limit` vai de 1 a 100. O padrão é 50.
+- Para a página seguinte, envie `next` em `cursor`. Quando `next` é `null`,
+  não há mais conversas. Um `cursor` inválido recebe `400` com o código
+  `INVALID_CURSOR`.
+
+### Pôr e tirar a etiqueta de uma conversa
+
+`POST /{instanceId}/labels/{labelId}/chats`
+
+```json
+{
+  "jid": "5512912345678"
+}
+```
+
+`DELETE /{instanceId}/labels/{labelId}/chats/{jid}`
+
+As duas rotas respondem `204`. O `jid` é um número, um LID ou o id de um grupo.
+Um número sem sufixo recebe `@s.whatsapp.net`.
+
+## Respostas rápidas
+
+### Listar
+
+`GET /{instanceId}/quick-replies?limit=50`
+
+```json
+{
+  "data": [
+    {
+      "id": "1",
+      "shortcut": "preco",
+      "message": "O valor é R$ 10,00.",
+      "keywords": ["valor"]
+    }
+  ],
+  "next": null
+}
+```
+
+A lista segue a ordem alfabética do atalho. O `limit` e o `cursor` funcionam
+como na lista de conversas de uma etiqueta.
+
+### Criar
+
+`POST /{instanceId}/quick-replies`
+
+```json
+{
+  "shortcut": "preco",
+  "message": "O valor é R$ 10,00.",
+  "keywords": ["valor"]
+}
+```
+
+A resposta é `201` com `id`, `shortcut`, `message` e `keywords`.
+
+| Campo | Regra |
+|---|---|
+| `shortcut` | De 1 a 25 letras ou números. Único na conta. |
+| `message` | De 1 a 4096 caracteres. |
+| `keywords` | Opcional. Até 10 palavras-chave de até 100 caracteres. |
+
+Um atalho que já existe na conta recebe `409`.
+
+### Alterar e apagar
+
+`PATCH /{instanceId}/quick-replies/{replyId}` muda só os campos enviados e
+responde `200` com a resposta rápida. Trocar o atalho por um que já existe
+recebe `409`.
+
+`DELETE /{instanceId}/quick-replies/{replyId}` responde `204`.
+
+Uma resposta rápida que não existe na instância recebe `404`.
+
+## Erros
+
+| Status | Código | Causa |
+|---|---|---|
+| `400` | `INVALID_CURSOR` | O `cursor` não veio de uma resposta desta rota. |
+| `404` | | A etiqueta ou a resposta rápida não existe na instância. |
+| `409` | | O atalho já existe na conta. |
+| `422` | `UNSUPPORTED_FOR_INSTANCE_TYPE` | A instância não é conectada por QR Code. |
+| `422` | `BUSINESS_ACCOUNT_REQUIRED` | A conta conectada é pessoal. |
+| `422` | `PROVIDER_REJECTED` | O WhatsApp recusou a operação. O motivo vem em `detail`. |
+| `504` | `UPSTREAM_TIMEOUT` | A sessão não respondeu a tempo. A alteração pode ter sido aplicada: leia a lista antes de repetir. |
+
+## Eventos
+
+Quando outro aparelho da conta, ou a própria API, muda uma etiqueta ou uma
+resposta rápida, a instância publica um evento. Inclua os tipos em
+`subscriptions` do webhook:
+
+- `labels.update`: etiqueta criada, editada ou apagada, ou posta ou tirada de
+  uma conversa.
+- `quick_replies.update`: resposta rápida criada, editada ou apagada.
+
+Os formatos estão em [Webhooks](/integrations/webhooks).

@@ -16,7 +16,7 @@ application receives the data at the moment of the event.
 | `messages.upsert` | The instance received or sent a message |
 | `contacts.preference` | The contact asked to stop, or to resume, marketing messages. Or the integrator set it through the API. Official connection only. Opt-in subscription |
 | `contacts.identity` | The link between phone, BSUID, and username of a contact changed. Official connection only. Opt-in subscription |
-| `messages.update` | On an official connection, on a number in coexistence with WhatsApp Business: the contact edited or deleted a received message. On an unofficial connection: a message was starred, unstarred, or deleted only for the account, someone voted in a poll, or the API edited a message. Opt-in subscription |
+| `messages.update` | On an official connection, on a number in coexistence with WhatsApp Business: the contact edited or deleted a received message. On an unofficial connection: a message was starred, unstarred, or deleted only for the account, someone voted in a poll, someone pinned or kept a message, or the API edited a message. Opt-in subscription |
 | `messages.undecryptable` | The instance received a message and could not decrypt it. Unofficial connection only. Opt-in subscription |
 | `messages.status` | The state of a sent message changed. Official connection: sent, delivered, read, or failed. Unofficial connection: delivered, read, or failed |
 | `messages.error` | The send of a message failed permanently |
@@ -29,9 +29,12 @@ application receives the data at the moment of the event.
 | `newsletters.upsert` | The number created or started to follow a channel. Only on unofficial connection |
 | `newsletters.update` | The number muted or unmuted a channel. Only on unofficial connection |
 | `newsletters.delete` | The number unfollowed a channel, or the channel was deleted. Only on unofficial connection |
+| `newsletters.live_update` | The reactions or the views of messages of a channel changed, during the term of the live counts subscription. Unofficial connection only. Opt-in subscription |
 | `chats.update` | A chat was pinned, archived, muted, marked as read or unread, cleared, or deleted on another device of the account. Unofficial connection only. Opt-in subscription |
 | `contacts.update` | A contact was edited in the phone address book, or changed the profile name or the business name. Unofficial connection only. Opt-in subscription |
-| `labels.update` | A label was created, edited, or deleted, or was added to or removed from a chat or message. Unofficial connection only, with WhatsApp Business. Opt-in subscription |
+| `labels.update` | A label was created, edited, or deleted, or was added to or removed from a chat. Unofficial connection only, with WhatsApp Business. Opt-in subscription |
+| `contacts.phone_shared` | A contact identified by LID shared the phone number with the account. Unofficial connection only. Opt-in subscription |
+| `quick_replies.update` | A quick reply was created, edited, or deleted. Unofficial connection only, with WhatsApp Business. Opt-in subscription |
 | `calls.update` | A voice or video call was received, answered, or ended. Official and unofficial connections |
 | `templates.sync` | A template sync ended. Official connection only. Opt-in subscription |
 | `templates.update` | Meta changed the status, the content, or the category of a template. Official connection only. Opt-in subscription |
@@ -778,6 +781,32 @@ message is discarded. A type that ZapperHub does not know arrives as
 - To request the permission, see
   [Call permission](/en/functions/calls#call-permission).
 
+### Formats received on an unofficial connection
+
+Type: `messages.upsert`
+
+On an unofficial connection, `message` contains the original content. For each format below, the API adds a summary at the same level as `message`.
+
+| Format | Summary added |
+| --- | --- |
+| Album | `album: { expectedImages, expectedVideos }` |
+| Media of an album | `associatedMessageId`: id of the album message |
+| Several contacts | `contacts: [{ displayName, vcard }]` |
+| Group invite | `groupInvite: { groupId, groupName, inviteCode, inviteExpiration, inviter }` |
+| Sticker pack | `stickerPack: { id, name, publisher, count }` |
+| Live location | `liveLocation: { latitude, longitude, sequence, caption }` |
+| Product | `product: { productId, title, price, currency, businessOwner }` |
+| Product list | `productList: { title, sections: [{ title, productIds }] }` |
+| Order received | `order: { orderId, token, itemCount, total, currency }` |
+| View-once media | `mediaVariant: "view_once"` |
+| Round video | `mediaVariant: "ptv"` |
+| High-definition image | `mediaVariant: "hd"` |
+
+- The high-definition version of an image does not generate its own event. The event of the image carries `mediaVariant: "hd"`.
+- The `messageType` of the message has the values `ALBUM`, `STICKER_PACK`, `LIVE_LOCATION`, `GROUP_INVITE`, `PRODUCT`, `PRODUCT_LIST`, `POLL`, `POLL_RESULT`, and `EVENT`, in addition to the existing values. `GET /{instanceId}/messages` returns these values.
+- Every poll, sent or received, is stored as `POLL`. Polls stored before this change stay as `LIST`.
+- Received view-once media does not generate `messages.upsert`. The API reports it in `messages.undecryptable` with `unavailableType: "view_once"` and records the message in the history, without the content. The media opens only on the phone.
+
 ### Contact identity: phone, BSUID, and username
 
 Meta identifies contacts by a BSUID (`BR.13491208655302741918`). When the contact
@@ -1030,7 +1059,8 @@ On deletion, `update` carries only the kind:
 ```
 
 - `update.kind` is `edited` or `deleted`. On an unofficial connection, also
-  `starred`, `unstarred`, `deleted_for_me`, `media`, or `poll_vote` (see below).
+  `starred`, `unstarred`, `deleted_for_me`, `media`, `poll_vote`, `pinned`,
+  `unpinned`, `kept`, `unkept`, or `event_response` (see below).
 - On an edit, `update.message` carries the new text (`extendedTextMessage`) or
   the new caption (`imageMessage`, `videoMessage`, or `documentMessage`, with
   `caption`). The media is not resent. If Meta does not report the new content,
@@ -1181,7 +1211,90 @@ people in the groups of the account.
 
 The route [`POST /{instanceId}/messages/edit`](/en/functions/sending-messages#edit-a-message)
 publishes `messages.update` with `update.kind` `edited`, `key.fromMe: true`, and
-the new text in `update.message.extendedTextMessage.text`.
+the new text in `update.message.extendedTextMessage.text`. On a caption edit,
+`update.message` carries `imageMessage`, `videoMessage`, or `documentMessage`,
+with `caption`.
+
+#### Event response (`device`)
+
+On an unofficial connection, the `update.kind` `event_response` reports an answer
+to an event. `key.id` is the id of the **event**, the same as in the
+`messages.upsert` of the send. The answer does not create a row in the chat
+history.
+
+```json
+{
+  "type": "messages.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "chatId": "120363012345678901@g.us",
+  "key": {
+    "remoteJid": "120363012345678901@g.us",
+    "fromMe": true,
+    "id": "3EB0C7A1B2D3E4F5A6B7"
+  },
+  "update": {
+    "kind": "event_response",
+    "responder": "123456789012345@lid",
+    "responderAlt": "5512912345678@s.whatsapp.net",
+    "responderFromMe": false,
+    "response": "going",
+    "responseId": "3EB0D8B2C3E4F5A6B7C8"
+  },
+  "timestamp": 1763920800
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `key.fromMe` | `true` when the instance created the event. |
+| `update.responder` | Who answered. In a group, usually a LID. |
+| `update.responderAlt` | The other identifier of who answered, when WhatsApp reports it. |
+| `update.responderFromMe` | `true` when the answer came from a device of the account itself. |
+| `update.response` | `going`, `maybe`, or `not_going`. |
+| `update.responseId` | Id of the answer message. |
+
+- Each answer replaces the previous answer of the same person.
+
+#### Pin and keep (`device`)
+
+On an unofficial connection, `messages.update` reports that someone pinned,
+unpinned, kept, or stopped keeping a message. This includes the account itself,
+on another device. `key.id` is the id of the affected message. The event does
+not create a row in the chat history.
+
+```json
+{
+  "type": "messages.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "chatId": "5512912345678@s.whatsapp.net",
+  "key": {
+    "remoteJid": "5512912345678@s.whatsapp.net",
+    "fromMe": true,
+    "id": "3EB0C7A1B2D3E4F5A6B7"
+  },
+  "update": {
+    "kind": "pinned",
+    "by": "5512912345678@s.whatsapp.net",
+    "durationSeconds": 604800
+  },
+  "timestamp": 1764950400
+}
+```
+
+| `update.kind` | Meaning | Fields of `update` |
+|---|---|---|
+| `pinned` | The message was pinned. | `by`, `byAlt` (if present), `durationSeconds` (if reported) |
+| `unpinned` | The message was unpinned. | `by`, `byAlt` (if present) |
+| `kept` | The message was kept in a chat with disappearing messages. | `by`, `byAlt` (if present) |
+| `unkept` | The message is no longer kept. | `by`, `byAlt` (if present) |
+
+- `by` is who pinned or kept the message. `byAlt` is the other format of the
+  same JID, when WhatsApp reports both.
+- `durationSeconds` is the pin time: 86400, 604800, or 2592000.
+- In a group, `key.participant` carries the author of the message.
+- The routes [Pin](/en/functions/sending-messages#pin-a-message) and
+  [Keep](/en/functions/sending-messages#keep-a-message-in-the-chat) do not
+  publish this event. It comes from WhatsApp.
 
 ### Option chosen in a list message
 
@@ -1567,7 +1680,8 @@ person who added the number, when WhatsApp gives them.
 Types: `newsletters.upsert`, `newsletters.update`, and `newsletters.delete`
 
 Published on unofficial instances when the list of channels of the number
-changes.
+changes. For `newsletters.live_update`, refer to
+[Live counts of a channel](#live-counts-of-a-channel).
 
 `newsletters.upsert`: the number created or started to follow a channel.
 `newsletter` contains the channel data in the same format as
@@ -1611,6 +1725,33 @@ deleted.
 {
   "type": "newsletters.delete",
   "newsletterId": "120363012345678901@newsletter"
+}
+```
+
+### Live counts of a channel
+
+Type: `newsletters.live_update`
+
+Published on unofficial instances, only during the term of the subscription made
+with `POST /{instanceId}/newsletters/{newsletterId}/live-updates`. After the
+term, the event stops. The subscription to the event in the webhook is opt-in.
+
+`messages` carries only the messages that changed. `serverId` is the server id of
+the message. `reactions` and `views` are the current counts, not the difference.
+`timestamp` is the time of the change, in Unix seconds.
+
+```json
+{
+  "type": "newsletters.live_update",
+  "newsletterId": "120363012345678901@newsletter",
+  "messages": [
+    {
+      "serverId": 1234,
+      "reactions": [{ "emoji": "👍", "count": 10 }],
+      "views": 300
+    }
+  ],
+  "timestamp": 1764950400
 }
 ```
 
@@ -1699,7 +1840,6 @@ Published on unofficial instances connected to a WhatsApp Business account.
 |---|---|---|
 | `label` | The label was created, edited, or deleted. | `label`, with `id`, `name`, `color`, `deleted` and, on the default WhatsApp labels, `predefinedId` |
 | `chat` | The label was added to or removed from a chat. | `chatId` and `labeled` |
-| `message` | The label was added to or removed from a message. | `chatId`, `messageId`, and `labeled` |
 
 ```json
 {
@@ -1729,6 +1869,59 @@ Published on unofficial instances connected to a WhatsApp Business account.
 - `color` is the index of the color in the WhatsApp label palette.
 - The sync done when the number connects does not generate this event.
 - The subscription is opt-in. Include `labels.update` in `subscriptions`.
+
+### Quick reply
+
+Type: `quick_replies.update`
+
+Published on unofficial instances connected to a WhatsApp Business account,
+when a quick reply is created, edited, or deleted, on another device of the
+account or through the API. `action` tells what changed:
+
+| `action` | Meaning | Fields |
+|---|---|---|
+| `upsert` | The quick reply was created or edited. | `quickReply`, with `id`, `shortcut`, `message`, and `keywords` |
+| `delete` | The quick reply was deleted. | `quickReply`, with only `id` |
+
+```json
+{
+  "type": "quick_replies.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "action": "upsert",
+  "quickReply": {
+    "id": "3",
+    "shortcut": "hello",
+    "message": "Hello! How can I help?",
+    "keywords": []
+  },
+  "timestamp": 1763920800
+}
+```
+
+- The sync done when the number connects does not generate this event.
+- The subscription is opt-in. Include `quick_replies.update` in `subscriptions`.
+
+### Shared phone number
+
+Type: `contacts.phone_shared`
+
+Published on unofficial instances when a contact identified by LID shares the
+phone number with the account, after a request from
+`POST /{instanceId}/contacts/request-phone` or on their own.
+
+```json
+{
+  "type": "contacts.phone_shared",
+  "instanceId": "inst_01hxyz1234567890",
+  "contact": "123456789012345@lid",
+  "phone": "5512912345678",
+  "timestamp": 1764950400
+}
+```
+
+- `contact` is the LID of the contact and `phone` is the number, digits only.
+- The event does not create a row in the message history.
+- The subscription is opt-in. Include `contacts.phone_shared` in `subscriptions`.
 
 ### Call
 

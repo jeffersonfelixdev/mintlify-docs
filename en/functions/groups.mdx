@@ -26,6 +26,7 @@ The API supports these operations on groups:
 - List, approve and reject join requests.
 - Get the data of an invite without joining the group.
 - Join a group with an invite.
+- Set and remove the member label of the account.
 - Leave a group.
 
 The routes are in the *Grupos* section of the
@@ -110,9 +111,18 @@ Send one or more of these settings:
 | `restrict` | `true`: only admins change the name, the description and the photo. |
 | `joinApprovalMode` | `true`: a person who joins with the invite link must get the approval of an admin. |
 | `ephemeralDuration` | Disappearing messages, in seconds: `0` (off), `86400` (24 hours), `604800` (7 days) or `7776000` (90 days). |
+| `memberAddMode` | Who adds members: `admins` (only admins) or `all` (all members). |
 
 The API applies the settings in this sequence: `announce`, `restrict`,
-`joinApprovalMode`, `ephemeralDuration`.
+`joinApprovalMode`, `ephemeralDuration`, `memberAddMode`.
+
+With `memberAddMode`, the account must be an admin of the group. The API checks
+this before it applies any setting. If the account is not an admin, the API
+responds with `403` and the code `NOT_GROUP_ADMIN`, and it changes nothing.
+
+If WhatsApp does not respond in time, the API responds with `504` and the code
+`UPSTREAM_TIMEOUT`. The API does not repeat the call. The setting can have been
+applied. Get the group before you send it again.
 
 <Warning>
 If a setting fails, the previous settings stay saved. Get the group to see the
@@ -152,6 +162,25 @@ To join, send `POST /{instanceId}/groups/join`. The response has two fields:
 - `pendingApproval`: `true` when the group requires approval. In that case, the
   account joins the group only after an admin approves the request.
 
+## Accept an invite received as a message
+
+When a person sends a group invite as a message, the `messages.upsert` event
+contains `groupInvite`. To join the group, send
+`POST /{instanceId}/groups/accept-invite` with these fields of `groupInvite`:
+
+| Field | Value |
+|---|---|
+| `groupId` | `groupInvite.groupId` |
+| `inviteCode` | `groupInvite.inviteCode` |
+| `inviteExpiration` | `groupInvite.inviteExpiration`, in Unix seconds |
+| `inviter` | `groupInvite.inviter` |
+
+The response has the same two fields as `POST /{instanceId}/groups/join`:
+`groupId` and `pendingApproval`.
+
+If the invite expired or an admin revoked it, the API responds with `400`. To
+join with an invite link, use `POST /{instanceId}/groups/join`.
+
 ## Leave a group
 
 <Warning>
@@ -161,12 +190,40 @@ when an admin adds it.
 
 Send `POST /{instanceId}/groups/{groupId}/leave`.
 
+## Member label
+
+The member label shows next to the name of the connected account, for the
+members of the group. The account sets only its own label, and only in a group
+it belongs to.
+
+### Set
+
+`PUT /{instanceId}/groups/{groupId}/member-label`
+
+```json
+{ "label": "Support" }
+```
+
+The label has from 2 to 30 characters. Outside this limit, the API responds
+`400`. The response is `204`.
+
+### Remove
+
+`DELETE /{instanceId}/groups/{groupId}/member-label`
+
+The response is `204`.
+
+If WhatsApp does not respond in time, the API responds `504` with the code
+`UPSTREAM_TIMEOUT` and does not repeat the call. Repeat the same call: the
+result is the same. Unofficial connection only. An instance of another type
+receives `422`.
+
 ## Rejection by WhatsApp
 
 Some operations require that the connected account is an admin of the group.
 For example: change participants, get the invite link, change the settings,
-process join requests and, in groups with restricted editing, change the name,
-the description and the photo.
+set who adds members, process join requests and, in groups with restricted
+editing, change the name, the description and the photo.
 
 When WhatsApp rejects the operation, the API responds `422` with the code
 `PROVIDER_REJECTED`. The reason is in `detail`.

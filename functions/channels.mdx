@@ -27,6 +27,8 @@ A API permite estas operações em canais:
 - Convidar e remover administradores, e transferir o canal.
 - Enviar mensagens, enquetes e perguntas para um canal.
 - Fixar uma mensagem e reagir a uma mensagem de um canal.
+- Ler as mensagens antigas de um canal e marcá-las como vistas.
+- Assinar as contagens ao vivo de reações e visualizações de um canal.
 - Consultar os insights de um canal.
 - Receber as mensagens dos canais que o número segue.
 
@@ -244,6 +246,58 @@ que o próprio número publicou em outro aparelho, como o celular, chega com
 A mensagem de canal vai só para o webhook. Ela não entra no
 [log de mensagens](/painel/log-de-mensagens), no Chatwoot nem no agente de IA.
 
+## Ler as mensagens antigas de um canal
+
+Envie `GET /{instanceId}/newsletters/{newsletterId}/messages`. A resposta lista
+as mensagens da mais recente para a mais antiga.
+
+| Parâmetro | Significado |
+|---|---|
+| `limit` | Mensagens por página, de 1 a 100. O padrão é 20. |
+| `cursor` | O valor de `next` da página anterior. Omita na primeira página. |
+
+Cada item tem estes campos:
+
+| Campo | Significado |
+|---|---|
+| `serverId` | O id de servidor da mensagem. |
+| `timestamp` | O momento da publicação, em segundos Unix. |
+| `message` | O conteúdo, no mesmo formato de `message` em `messages.upsert`. |
+| `reactions` | As reações, com `emoji` e `count`. |
+| `views` | As visualizações da mensagem. |
+
+`next` é o cursor da página seguinte. Quando `next` é `null`, a página foi a
+última. Um `cursor` que não veio de `next` recebe `400` com o código
+`INVALID_CURSOR`.
+
+## Marcar mensagens como vistas
+
+Envie `POST /{instanceId}/newsletters/{newsletterId}/messages/viewed` com os
+`serverId` das mensagens em `serverIds`. Envie de 1 a 255 ids. A API responde
+`204`.
+
+A visualização entra na contagem `views` da mensagem. Esta rota não marca a
+conversa como lida.
+
+## Assinar as contagens ao vivo
+
+Envie `POST /{instanceId}/newsletters/{newsletterId}/live-updates`. A resposta
+tem `expiresInSeconds`, o prazo da assinatura, de 30 a 600 segundos. O WhatsApp
+define o prazo.
+
+Durante o prazo, o webhook recebe o evento `newsletters.live_update` a cada
+mudança nas reações ou nas visualizações das mensagens do canal. Depois do prazo,
+o evento deixa de chegar. Para continuar, assine de novo.
+
+Assine o evento `newsletters.live_update` no webhook. A assinatura é opt-in.
+
+## Se o WhatsApp não responde
+
+Se o WhatsApp não responde no prazo, a API responde `504` com o código
+`UPSTREAM_TIMEOUT`. A API repete a leitura das mensagens quando a conexão
+falha, mas não repete depois de um prazo esgotado. Nas rotas `viewed` e
+`live-updates`, a API não repete a chamada. A ação pode ter sido aplicada.
+
 ## Reagir a uma mensagem de canal
 
 Envie `POST /{instanceId}/messages/react` com o id do canal em `remoteJid` e o
@@ -270,6 +324,7 @@ O webhook recebe estes eventos de canal, quando você os assina:
 | `newsletters.upsert` | O número criou ou começou a seguir um canal. |
 | `newsletters.update` | O número silenciou ou reativou um canal. |
 | `newsletters.delete` | O número deixou de seguir um canal, ou o canal foi apagado. |
+| `newsletters.live_update` | As reações ou as visualizações de mensagens do canal mudaram, durante o prazo da [assinatura](#assinar-as-contagens-ao-vivo). Assinatura opt-in. |
 
 Veja os [exemplos de payload](/integrations/webhooks#eventos-de-canal).
 

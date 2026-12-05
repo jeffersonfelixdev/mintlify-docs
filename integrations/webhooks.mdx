@@ -16,7 +16,7 @@ evento acontece na instância. O webhook substitui a consulta periódica
 | `messages.upsert` | A instância recebeu ou enviou uma mensagem |
 | `contacts.preference` | O contato pediu para parar, ou voltou a aceitar, mensagens de marketing. Ou o integrador marcou isso pela API. Só em conexão oficial. Assinatura opt-in |
 | `contacts.identity` | O vínculo entre telefone, BSUID e username de um contato mudou. Só em conexão oficial. Assinatura opt-in |
-| `messages.update` | Em conexão oficial, em número em coexistência com o WhatsApp Business: o contato editou ou apagou uma mensagem recebida. Em conexão não oficial: uma mensagem foi favoritada, desfavoritada ou apagada só para a conta, alguém votou numa enquete, ou a API editou uma mensagem. Assinatura opt-in |
+| `messages.update` | Em conexão oficial, em número em coexistência com o WhatsApp Business: o contato editou ou apagou uma mensagem recebida. Em conexão não oficial: uma mensagem foi favoritada, desfavoritada ou apagada só para a conta, alguém votou numa enquete, alguém fixou ou manteve uma mensagem, ou a API editou uma mensagem. Assinatura opt-in |
 | `messages.undecryptable` | A instância recebeu uma mensagem e não conseguiu decifrá-la. Só em conexão não oficial. Assinatura opt-in |
 | `messages.status` | O estado de uma mensagem enviada mudou. Em conexão oficial: enviada, entregue, lida ou falhou. Em conexão não oficial: entregue, lida ou falhou |
 | `messages.error` | O envio de uma mensagem falhou em definitivo |
@@ -29,9 +29,12 @@ evento acontece na instância. O webhook substitui a consulta periódica
 | `newsletters.upsert` | O número criou ou começou a seguir um canal. Só em conexão não oficial |
 | `newsletters.update` | O número silenciou ou reativou um canal. Só em conexão não oficial |
 | `newsletters.delete` | O número deixou de seguir um canal, ou o canal foi apagado. Só em conexão não oficial |
+| `newsletters.live_update` | As reações ou as visualizações de mensagens de um canal mudaram, durante o prazo da assinatura de contagens ao vivo. Só em conexão não oficial. Assinatura opt-in |
 | `chats.update` | Uma conversa foi fixada, arquivada, silenciada, marcada como lida ou não lida, limpa ou apagada em outro aparelho da conta. Só em conexão não oficial. Assinatura opt-in |
 | `contacts.update` | Um contato foi editado na agenda do celular, ou mudou o nome de perfil ou o nome comercial. Só em conexão não oficial. Assinatura opt-in |
-| `labels.update` | Uma etiqueta foi criada, editada ou apagada, ou foi posta ou tirada de uma conversa ou mensagem. Só em conexão não oficial, com WhatsApp Business. Assinatura opt-in |
+| `labels.update` | Uma etiqueta foi criada, editada ou apagada, ou foi posta ou tirada de uma conversa. Só em conexão não oficial, com WhatsApp Business. Assinatura opt-in |
+| `contacts.phone_shared` | Um contato identificado por LID compartilhou o número de telefone com a conta. Só em conexão não oficial. Assinatura opt-in |
+| `quick_replies.update` | Uma resposta rápida foi criada, editada ou apagada. Só em conexão não oficial, com WhatsApp Business. Assinatura opt-in |
 | `calls.update` | Uma chamada de voz ou vídeo foi recebida, atendida ou encerrada. Em conexão oficial e não oficial |
 | `templates.sync` | Uma sincronização de templates terminou. Só em conexão oficial. Assinatura opt-in |
 | `templates.update` | A Meta mudou o status, o conteúdo ou a categoria de um template. Só em conexão oficial. Assinatura opt-in |
@@ -775,6 +778,32 @@ mensagem é descartada. Um tipo que a ZapperHub não conhece chega como
 - Para pedir a permissão, veja
   [Permissão de ligação](/functions/calls#permissao-de-ligacao).
 
+### Formatos recebidos em conexão não oficial
+
+Tipo: `messages.upsert`
+
+Em conexão não oficial, `message` traz o conteúdo original. Para cada formato abaixo, a API acrescenta um resumo no mesmo nível de `message`.
+
+| Formato | Resumo acrescentado |
+| --- | --- |
+| Álbum | `album: { expectedImages, expectedVideos }` |
+| Mídia de um álbum | `associatedMessageId`: id da mensagem do álbum |
+| Vários contatos | `contacts: [{ displayName, vcard }]` |
+| Convite de grupo | `groupInvite: { groupId, groupName, inviteCode, inviteExpiration, inviter }` |
+| Pacote de figurinhas | `stickerPack: { id, name, publisher, count }` |
+| Localização ao vivo | `liveLocation: { latitude, longitude, sequence, caption }` |
+| Produto | `product: { productId, title, price, currency, businessOwner }` |
+| Lista de produtos | `productList: { title, sections: [{ title, productIds }] }` |
+| Pedido recebido | `order: { orderId, token, itemCount, total, currency }` |
+| Mídia de visualização única | `mediaVariant: "view_once"` |
+| Vídeo redondo | `mediaVariant: "ptv"` |
+| Imagem em alta definição | `mediaVariant: "hd"` |
+
+- A versão em alta definição de uma imagem não gera um evento próprio. O evento da imagem leva `mediaVariant: "hd"`.
+- O `messageType` da mensagem tem os valores `ALBUM`, `STICKER_PACK`, `LIVE_LOCATION`, `GROUP_INVITE`, `PRODUCT`, `PRODUCT_LIST`, `POLL`, `POLL_RESULT` e `EVENT`, além dos que já existiam. `GET /{instanceId}/messages` devolve esses valores.
+- Toda enquete, enviada ou recebida, é gravada como `POLL`. As enquetes gravadas antes dessa mudança continuam como `LIST`.
+- A mídia de visualização única recebida não gera `messages.upsert`. A API avisa em `messages.undecryptable` com `unavailableType: "view_once"` e registra a mensagem no histórico, sem o conteúdo. A mídia só abre no celular.
+
 ### Identidade do contato: telefone, BSUID e username
 
 A Meta identifica os contatos por um BSUID (`BR.13491208655302741918`). Quando o
@@ -1027,7 +1056,8 @@ Na remoção, `update` vem só com o tipo:
 ```
 
 - `update.kind` é `edited` ou `deleted`. Em conexão não oficial, também
-  `starred`, `unstarred`, `deleted_for_me`, `media` ou `poll_vote` (veja abaixo).
+  `starred`, `unstarred`, `deleted_for_me`, `media`, `poll_vote`, `pinned`,
+  `unpinned`, `kept`, `unkept` ou `event_response` (veja abaixo).
 - Na edição, `update.message` traz o texto novo (`extendedTextMessage`) ou a
   legenda nova (`imageMessage`, `videoMessage` ou `documentMessage`, com
   `caption`). A mídia não é reenviada. Se a Meta não informa o conteúdo novo,
@@ -1176,7 +1206,89 @@ pessoas nos grupos da conta.
 
 A rota [`POST /{instanceId}/messages/edit`](/functions/sending-messages#editar-uma-mensagem)
 publica `messages.update` com `update.kind` `edited`, `key.fromMe: true` e o
-texto novo em `update.message.extendedTextMessage.text`.
+texto novo em `update.message.extendedTextMessage.text`. Na edição de legenda,
+`update.message` traz `imageMessage`, `videoMessage` ou `documentMessage`, com
+`caption`.
+
+#### Resposta a evento (`device`)
+
+Em conexão não oficial, o `update.kind` `event_response` informa uma resposta a um
+evento. `key.id` é o id do **evento**, o mesmo do `messages.upsert` do envio. A
+resposta não cria linha no histórico de conversas.
+
+```json
+{
+  "type": "messages.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "chatId": "120363012345678901@g.us",
+  "key": {
+    "remoteJid": "120363012345678901@g.us",
+    "fromMe": true,
+    "id": "3EB0C7A1B2D3E4F5A6B7"
+  },
+  "update": {
+    "kind": "event_response",
+    "responder": "123456789012345@lid",
+    "responderAlt": "5512912345678@s.whatsapp.net",
+    "responderFromMe": false,
+    "response": "going",
+    "responseId": "3EB0D8B2C3E4F5A6B7C8"
+  },
+  "timestamp": 1763920800
+}
+```
+
+| Campo | Significado |
+|---|---|
+| `key.fromMe` | `true` quando o evento foi criado pela instância. |
+| `update.responder` | Quem respondeu. Em grupo, normalmente um LID. |
+| `update.responderAlt` | O outro identificador de quem respondeu, quando o WhatsApp informa. |
+| `update.responderFromMe` | `true` quando a resposta saiu de um aparelho da própria conta. |
+| `update.response` | `going` (vou), `maybe` (talvez) ou `not_going` (não vou). |
+| `update.responseId` | Id da mensagem de resposta. |
+
+- Cada resposta substitui a resposta anterior da mesma pessoa.
+
+#### Fixar e manter (`device`)
+
+Em conexão não oficial, o `messages.update` informa que alguém fixou, desafixou,
+manteve ou deixou de manter uma mensagem. Isso inclui a própria conta, em outro
+aparelho. `key.id` é o id da mensagem afetada. O evento não cria linha no
+histórico de conversas.
+
+```json
+{
+  "type": "messages.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "chatId": "5512912345678@s.whatsapp.net",
+  "key": {
+    "remoteJid": "5512912345678@s.whatsapp.net",
+    "fromMe": true,
+    "id": "3EB0C7A1B2D3E4F5A6B7"
+  },
+  "update": {
+    "kind": "pinned",
+    "by": "5512912345678@s.whatsapp.net",
+    "durationSeconds": 604800
+  },
+  "timestamp": 1764950400
+}
+```
+
+| `update.kind` | Significado | Campos de `update` |
+|---|---|---|
+| `pinned` | A mensagem foi fixada. | `by`, `byAlt` (se houver), `durationSeconds` (se informado) |
+| `unpinned` | A mensagem foi desafixada. | `by`, `byAlt` (se houver) |
+| `kept` | A mensagem foi mantida em conversa com mensagens temporárias. | `by`, `byAlt` (se houver) |
+| `unkept` | A mensagem deixou de ser mantida. | `by`, `byAlt` (se houver) |
+
+- `by` é quem fixou ou manteve a mensagem. `byAlt` é o outro formato do mesmo
+  JID, quando o WhatsApp informa os dois.
+- `durationSeconds` é o tempo da fixação: 86400, 604800 ou 2592000.
+- Em grupo, `key.participant` traz o autor da mensagem.
+- As rotas [Fixar](/functions/sending-messages#fixar-uma-mensagem) e
+  [Manter](/functions/sending-messages#manter-uma-mensagem-na-conversa) não
+  publicam este evento. Ele vem do WhatsApp.
 
 ### Escolha de opção em mensagem de lista
 
@@ -1555,6 +1667,7 @@ adicionou o número, quando o WhatsApp informa.
 Tipos: `newsletters.upsert`, `newsletters.update` e `newsletters.delete`
 
 Publicados em instâncias não oficiais quando a lista de canais do número muda.
+Para `newsletters.live_update`, veja [Contagens ao vivo de um canal](#contagens-ao-vivo-de-um-canal).
 
 `newsletters.upsert`: o número criou ou começou a seguir um canal. `newsletter`
 tem os dados do canal no mesmo formato de
@@ -1598,6 +1711,33 @@ apagado.
 {
   "type": "newsletters.delete",
   "newsletterId": "120363012345678901@newsletter"
+}
+```
+
+### Contagens ao vivo de um canal
+
+Tipo: `newsletters.live_update`
+
+Publicado em instâncias não oficiais, só durante o prazo da assinatura feita em
+`POST /{instanceId}/newsletters/{newsletterId}/live-updates`. Depois do prazo, o
+evento deixa de chegar. A assinatura do evento no webhook é opt-in.
+
+`messages` traz só as mensagens que mudaram. `serverId` é o id de servidor da
+mensagem. `reactions` e `views` são as contagens atuais, não a diferença.
+`timestamp` é o momento da mudança, em segundos Unix.
+
+```json
+{
+  "type": "newsletters.live_update",
+  "newsletterId": "120363012345678901@newsletter",
+  "messages": [
+    {
+      "serverId": 1234,
+      "reactions": [{ "emoji": "👍", "count": 10 }],
+      "views": 300
+    }
+  ],
+  "timestamp": 1764950400
 }
 ```
 
@@ -1684,7 +1824,6 @@ Business. `kind` diz o que mudou:
 |---|---|---|
 | `label` | A etiqueta foi criada, editada ou apagada. | `label`, com `id`, `name`, `color`, `deleted` e, nas etiquetas padrão do WhatsApp, `predefinedId` |
 | `chat` | A etiqueta foi posta ou tirada de uma conversa. | `chatId` e `labeled` |
-| `message` | A etiqueta foi posta ou tirada de uma mensagem. | `chatId`, `messageId` e `labeled` |
 
 ```json
 {
@@ -1714,6 +1853,59 @@ Business. `kind` diz o que mudou:
 - `color` é o índice da cor na paleta de etiquetas do WhatsApp.
 - A sincronização feita ao conectar o número não gera este evento.
 - A assinatura é opt-in. Inclua `labels.update` em `subscriptions`.
+
+### Resposta rápida
+
+Tipo: `quick_replies.update`
+
+Publicado em instâncias não oficiais conectadas a uma conta do WhatsApp
+Business, quando uma resposta rápida é criada, editada ou apagada, em outro
+aparelho da conta ou pela API. `action` diz o que mudou:
+
+| `action` | Significado | Campos |
+|---|---|---|
+| `upsert` | A resposta rápida foi criada ou editada. | `quickReply`, com `id`, `shortcut`, `message` e `keywords` |
+| `delete` | A resposta rápida foi apagada. | `quickReply`, só com `id` |
+
+```json
+{
+  "type": "quick_replies.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "action": "upsert",
+  "quickReply": {
+    "id": "3",
+    "shortcut": "ola",
+    "message": "Olá! Como posso ajudar?",
+    "keywords": []
+  },
+  "timestamp": 1763920800
+}
+```
+
+- A sincronização feita ao conectar o número não gera este evento.
+- A assinatura é opt-in. Inclua `quick_replies.update` em `subscriptions`.
+
+### Número compartilhado
+
+Tipo: `contacts.phone_shared`
+
+Publicado em instâncias não oficiais quando um contato identificado por LID
+compartilha o número de telefone com a conta, depois de um pedido de
+`POST /{instanceId}/contacts/request-phone` ou por iniciativa dele.
+
+```json
+{
+  "type": "contacts.phone_shared",
+  "instanceId": "inst_01hxyz1234567890",
+  "contact": "123456789012345@lid",
+  "phone": "5512912345678",
+  "timestamp": 1764950400
+}
+```
+
+- `contact` é o LID do contato e `phone` é o número, só com dígitos.
+- O evento não gera linha no histórico de mensagens.
+- A assinatura é opt-in. Inclua `contacts.phone_shared` em `subscriptions`.
 
 ### Chamada
 

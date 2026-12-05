@@ -16,5 +16,29 @@ A API permite estas operações em um chat:
 - Silenciar e reativar as notificações.
 - Fixar e desafixar.
 - Remover.
+- Marcar como lida e como não lida.
 
 As rotas estão na seção *Chat* da [API Reference](/api-reference).
+
+## Marcar como lida e como não lida
+
+`PATCH /{instanceId}/chats/read`
+
+```json
+{
+  "jid": "5512912345678",
+  "read": false
+}
+```
+
+A rota marca a conversa inteira como lida, ou como não lida com `read` igual a
+`false`. Uma conversa não lida mostra a bolinha verde na lista de conversas. A
+API responde `204`, sem corpo.
+
+- A rota não envia confirmação de leitura ao contato. Para isso, use
+  [Marcar como lida](/functions/sending-messages#marcar-como-lida).
+- Só em conexão não oficial. Na conexão oficial, a resposta é `422` com
+  `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+- Se a sessão do WhatsApp não responde a tempo, a API responde `504` com
+  `code: "UPSTREAM_TIMEOUT"`. A ação pode ter sido aplicada. Confira o
+  resultado antes de repetir.

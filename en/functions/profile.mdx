@@ -1,12 +1,14 @@
 ---
 title: Profile and privacy
-description: "Query and change the privacy of the account and set the presence of the account"
+description: "Query and change the privacy, the name, the QR link, the status audience and the default timer of the account, and set the presence of the account"
 ---
 
 ## Description
 
 The routes on this page are about the WhatsApp account connected to the
-instance: the privacy settings and the presence (online or offline).
+instance: the privacy settings, the profile name, the contact QR link, the
+audience of the statuses, the default timer of disappearing messages, and the
+presence (online or offline).
 
 The routes apply only to the unofficial connection (`device`). On another
 instance type, the response is `422` with
@@ -91,6 +93,81 @@ The route marks the account as online (`available`) or offline
 - When offline, the account does not receive the
   [`presence.update`](/en/integrations/webhooks#presence-of-a-contact) event of
   the subscribed contacts.
+
+## Profile name
+
+`PATCH /{instanceId}/profile/name`
+
+```json
+{ "name": "Maria Store" }
+```
+
+The route changes the name that the contacts see on the account. The name has
+from 1 to 25 characters. The API responds `204`, with no body.
+
+## Contact QR link
+
+`GET /{instanceId}/profile/contact-qr`
+
+```json
+{ "link": "https://wa.me/qr/ABC123DEF456" }
+```
+
+Whoever opens the link or scans the QR Code of the link starts a chat with the
+account.
+
+`POST /{instanceId}/profile/contact-qr/reset`
+
+The route generates a new link and returns the link in the same format. **The
+previous link stops working.**
+
+## Who receives the statuses
+
+`GET /{instanceId}/profile/status-privacy`
+
+```json
+{
+  "audience": "contacts_except",
+  "contacts": ["5512912345678@s.whatsapp.net"]
+}
+```
+
+The route returns the default audience of the statuses of the account, as in
+the app.
+
+| `audience` | Who receives | `contacts` |
+|---|---|---|
+| `contacts` | All the contacts. | Empty. |
+| `contacts_except` | The contacts, except those in the list. | The excluded contacts. |
+| `only_share_with` | Only the contacts in the list. | The chosen contacts. |
+| `close_friends` | The close friends. | The close friends. |
+
+## Default timer of disappearing messages
+
+`GET /{instanceId}/profile/default-disappearing`
+
+```json
+{ "duration": 604800 }
+```
+
+`PUT /{instanceId}/profile/default-disappearing`
+
+```json
+{ "duration": 604800 }
+```
+
+The duration is in seconds. The API responds `204` on write, with no body.
+
+| `duration` | Meaning |
+|---|---|
+| `0` | Off. |
+| `86400` | 24 hours. |
+| `604800` | 7 days. |
+| `7776000` | 90 days. |
+
+- The timer applies to the **new** chats. The chats that already exist do not
+  change.
+- Any other value responds `400`.
 
 ## Other profile routes
 
