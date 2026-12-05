@@ -3,6 +3,51 @@ title: Novidades
 description: "Mudanças na API da ZapperHub e avisos de mudança de comportamento"
 ---
 
+<Update label="Dezembro de 2026" description="Enquete, edição, privacidade, presença e contatos do aparelho" tags={["API", "Webhooks"]}>
+
+Em conexão não oficial, a API tem rotas novas de mensagem, de perfil e de
+contatos, e três eventos novos.
+
+## Rotas novas
+
+- `POST /{instanceId}/messages/poll`: envia uma enquete de escolha única. Veja
+  [Enquete](/functions/sending-messages#enquete).
+- `POST /{instanceId}/messages/edit`: edita uma mensagem de texto enviada. Veja
+  [Editar uma mensagem](/functions/sending-messages#editar-uma-mensagem).
+- `POST /{instanceId}/messages/request-unavailable`: pede ao celular uma
+  mensagem que a instância não decifrou. Veja
+  [Pedir uma mensagem indisponível](/functions/sending-messages#pedir-uma-mensagem-indisponivel).
+- `GET` e `PATCH /{instanceId}/profile/privacy`: consultam e alteram a
+  privacidade da conta. Veja [Privacidade](/functions/profile#privacidade).
+- `POST /{instanceId}/profile/presence`: marca a conta como online ou offline.
+  Veja [Presença da conta](/functions/profile#presenca-da-conta).
+- `GET /{instanceId}/contacts`: lista os contatos do aparelho. Veja
+  [Listar os contatos do aparelho](/functions/contacts#listar-os-contatos-do-aparelho).
+- `POST /{instanceId}/contacts/info`: consulta os dados públicos de até 50
+  contas. Veja
+  [Consultar os dados de uma conta](/functions/contacts#consultar-os-dados-de-uma-conta).
+- `POST /{instanceId}/contacts/presence/subscribe`: assina a presença de um
+  contato. Veja
+  [Assinar a presença de um contato](/functions/contacts#assinar-a-presenca-de-um-contato).
+
+## Eventos
+
+- `messages.update` com `update.kind` `poll_vote`: voto numa enquete. Veja
+  [Voto em enquete](/integrations/webhooks#voto-em-enquete-device).
+- `messages.undecryptable`: mensagem recebida que a instância não decifrou.
+  Assinatura opt-in. Veja
+  [Mensagem não decifrada](/integrations/webhooks#mensagem-nao-decifrada).
+- `presence.update`: contato assinado ficou online ou offline. Assinatura
+  opt-in. Veja [Presença de um contato](/integrations/webhooks#presenca-de-um-contato).
+
+## Campos novos
+
+- `forwarded` nas rotas de texto, mídia, áudio, sticker, localização e contato:
+  mostra a mensagem como encaminhada. Veja
+  [Campos comuns](/functions/sending-messages#campos-comuns).
+
+</Update>
+
 <Update label="Novembro de 2026" description="Evento health.update" tags={["Webhooks"]}>
 
 ## Saúde da conta e do número

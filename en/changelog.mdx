@@ -3,6 +3,51 @@ title: Changelog
 description: "Changes to the ZapperHub API and notices of behavior changes"
 ---
 
+<Update label="December 2026" description="Poll, edit, privacy, presence, and device contacts" tags={["API", "Webhooks"]}>
+
+On the unofficial connection, the API has new message, profile, and contact
+routes, and three new events.
+
+## New routes
+
+- `POST /{instanceId}/messages/poll`: sends a single-choice poll. See
+  [Poll](/en/functions/sending-messages#poll).
+- `POST /{instanceId}/messages/edit`: edits a sent text message. See
+  [Edit a message](/en/functions/sending-messages#edit-a-message).
+- `POST /{instanceId}/messages/request-unavailable`: asks the phone for a
+  message that the instance did not decrypt. See
+  [Request an unavailable message](/en/functions/sending-messages#request-an-unavailable-message).
+- `GET` and `PATCH /{instanceId}/profile/privacy`: query and change the privacy
+  of the account. See [Privacy](/en/functions/profile#privacy).
+- `POST /{instanceId}/profile/presence`: marks the account as online or
+  offline. See [Account presence](/en/functions/profile#account-presence).
+- `GET /{instanceId}/contacts`: lists the device contacts. See
+  [List the device contacts](/en/functions/contacts#list-the-device-contacts).
+- `POST /{instanceId}/contacts/info`: queries the public data of up to 50
+  accounts. See
+  [Query the data of an account](/en/functions/contacts#query-the-data-of-an-account).
+- `POST /{instanceId}/contacts/presence/subscribe`: subscribes to the presence
+  of a contact. See
+  [Subscribe to the presence of a contact](/en/functions/contacts#subscribe-to-the-presence-of-a-contact).
+
+## Events
+
+- `messages.update` with `update.kind` `poll_vote`: a vote in a poll. See
+  [Poll vote](/en/integrations/webhooks#poll-vote-device).
+- `messages.undecryptable`: a received message that the instance did not
+  decrypt. Opt-in subscription. See
+  [Message not decrypted](/en/integrations/webhooks#message-not-decrypted).
+- `presence.update`: a subscribed contact went online or offline. Opt-in
+  subscription. See [Presence of a contact](/en/integrations/webhooks#presence-of-a-contact).
+
+## New fields
+
+- `forwarded` on the text, media, audio, sticker, location, and contact routes:
+  shows the message as forwarded. See
+  [Common fields](/en/functions/sending-messages#common-fields).
+
+</Update>
+
 <Update label="November 2026" description="health.update event" tags={["Webhooks"]}>
 
 ## Account and number health

@@ -1,6 +1,6 @@
 ---
 title: Contacts
-description: "Query the identity link, block, manage the marketing opt-out, and delete the data of a contact"
+description: "Query the identity link, block, manage the marketing opt-out, delete the data of a contact, and query the contacts of the device"
 ---
 
 ## Description
@@ -11,6 +11,10 @@ On the Cloud API, ZapperHub stores, for each contact that writes to the business
 - The choice of the contact about **marketing messages**.
 
 The routes on this page query and change this data.
+
+On the unofficial connection (`device`), the
+[device contacts](#device-contacts) routes query the synced contact list and the
+public data of an account, and subscribe to the presence of a contact.
 
 <Note>
 **Data scope.** The data belongs to the business (WABA), not to a number. All
@@ -23,6 +27,7 @@ the instance of the `x-api-key`.
 |---|---|
 | Query, opt-out, and deletion | Cloud API only |
 | Block and unblock | Cloud API and device (`device`) |
+| Device contacts | Device (`device`) only |
 
 On an unsupported instance type, the response is `422` with
 `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
@@ -209,3 +214,107 @@ writes again, ZapperHub recreates the link, and the opt-out continues to apply.
 - An unknown contact also responds `204`. The API does not reveal whether the contact existed.
 - The route does not publish an event.
 - When a WABA has no Cloud API instance left, a daily routine deletes the data of the owner on that WABA.
+
+## Device contacts
+
+The routes in this section apply only to the unofficial connection (`device`).
+The data comes from WhatsApp at the time of the query. ZapperHub does not keep
+a copy.
+
+In these routes, give the contact as the phone with the country code (with or
+without `+`) or as the JID (`@s.whatsapp.net` or `@lid`). A value in another
+format responds `400`.
+
+### List the device contacts
+
+`GET /{instanceId}/contacts`
+
+```json
+{
+  "data": [
+    {
+      "jid": "5512912345678@s.whatsapp.net",
+      "phone": "5512912345678",
+      "fullName": "Maria Souza",
+      "firstName": "Maria",
+      "pushName": "Maria",
+      "businessName": null,
+      "username": null
+    }
+  ]
+}
+```
+
+The list has the contacts that WhatsApp synced with the instance: the phone
+contact list and the accounts that the account talked to. The list comes
+complete, without pagination, in `jid` order.
+
+| Field | Meaning |
+|---|---|
+| `phone` | Phone of the contact. `null` when `jid` is a LID. |
+| `fullName`, `firstName` | Name saved in the phone contact list. |
+| `pushName` | Name that the contact set in their own profile. |
+| `businessName` | Business name, when the contact is a business account. |
+
+A field with no value is `null`.
+
+### Query the data of an account
+
+`POST /{instanceId}/contacts/info`
+
+```json
+{ "contacts": ["5512912345678", "123456789012345@lid"] }
+```
+
+Response:
+
+```json
+{
+  "data": [
+    {
+      "jid": "5512912345678@s.whatsapp.net",
+      "phone": "5512912345678",
+      "lid": "123456789012345@lid",
+      "status": "Available",
+      "pictureId": "1740523200",
+      "verifiedName": null,
+      "username": null,
+      "devices": 2
+    }
+  ]
+}
+```
+
+The route queries WhatsApp for the public data of 1 to 50 accounts.
+
+| Field | Meaning |
+|---|---|
+| `lid` | LID of the account. |
+| `status` | Profile about text. |
+| `pictureId` | Id of the profile picture. It changes when the picture changes. |
+| `verifiedName` | Verified business name. `null` on a personal account. |
+| `devices` | Number of devices of the account: the phone and the linked devices. |
+
+- Data that the contact hides in privacy is `null`.
+- A number without WhatsApp is not in the response. To check if a number has
+  WhatsApp, use `POST /{instanceId}/contacts/check-numbers`.
+
+### Subscribe to the presence of a contact
+
+`POST /{instanceId}/contacts/presence/subscribe`
+
+```json
+{ "contact": "5512912345678" }
+```
+
+The route asks WhatsApp for the online and offline notices of the contact. The
+API responds `204`, with no body. Each change arrives in the
+[`presence.update`](/en/integrations/webhooks#presence-of-a-contact) webhook.
+
+- The subscription is valid until the instance disconnects. After a
+  reconnection, subscribe again.
+- The notice arrives only when the account is online. See
+  [Account presence](/en/functions/profile#account-presence).
+- The notice arrives only if the contact shows the last seen and the online
+  status in their privacy settings.
+- A group has no presence. A `@g.us` responds `400`.

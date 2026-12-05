@@ -72,6 +72,7 @@ com `code: "CONTACT_NOT_FOUND"`. Veja
 | `expiration` | Texto | Mensagem temporária: `none` (padrão), `24h`, `7d` ou `90d`. Só em conexão não oficial. Veja [Mensagem temporária](#mensagem-temporaria). |
 | `quotedMessageId` | Todos os envios enfileirados, inclusive template | Id da mensagem a citar. Veja [Responder citando uma mensagem](#responder-citando-uma-mensagem). |
 | `groupStatus` | Texto, mídia (imagem, vídeo e áudio), áudio | Publica o envio como status do grupo. Veja [Status em grupo](#status-em-grupo). |
+| `forwarded` | Texto, mídia, áudio, sticker, localização, contato | Mostra a mensagem como encaminhada, com "Encaminhada" acima do conteúdo. Só em conexão não oficial. Na conexão oficial e no Instagram, o campo é ignorado. |
 
 ## Responder citando uma mensagem
 
@@ -357,6 +358,31 @@ para vCard 3.0 antes do envio. Só `fn` (nome completo) é obrigatório.
   }
 }
 ```
+
+## Enquete
+
+`POST /{instanceId}/messages/poll`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "name": "Qual dia é melhor para a reunião?",
+  "options": ["Segunda", "Terça", "Quarta"]
+}
+```
+
+A enquete é de escolha única: cada pessoa vota em uma opção. A rota enfileira o
+envio e responde como os outros envios, com `status: "scheduled"` e `jobId`.
+
+| Campo | Regra |
+|---|---|
+| `name` | Pergunta. De 1 a 255 caracteres. |
+| `options` | De 2 a 12 opções, cada uma com até 100 caracteres. Opções repetidas são recusadas. |
+
+- Só em conexão não oficial. Na conexão oficial, a resposta é `422` com
+  `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+- Os votos chegam no webhook `messages.update` com `update.kind` `poll_vote`.
+  Veja [Voto em enquete](/integrations/webhooks#voto-em-enquete-device).
 
 ## Botões
 
@@ -973,6 +999,30 @@ os dois checks azuis. A API responde `204`, sem corpo.
 Para acompanhar a entrega e a leitura das mensagens que você enviou, assine o
 webhook [`messages.status`](/integrations/webhooks#estado-de-entrega-da-mensagem).
 
+## Editar uma mensagem
+
+`POST /{instanceId}/messages/edit`
+
+```json
+{
+  "jid": "5512912345678",
+  "id": "3EB0C7A1B2D3E4F5A6B7",
+  "text": "Texto corrigido"
+}
+```
+
+A rota troca o texto de uma mensagem de texto enviada pela instância. A edição
+sai na hora, sem fila. A API responde `204`, sem corpo.
+
+- `jid` é a conversa da mensagem, o mesmo número ou grupo usado no envio.
+- `id` é o `key.id` do `messages.upsert` do envio.
+- Envie a edição em até 15 minutos depois do envio, o mesmo prazo do aplicativo.
+  O destinatário ignora uma edição que chega mais de 20 minutos depois do envio.
+- A rota publica `messages.update` com `update.kind` `edited`. Veja
+  [Edição feita pela API](/integrations/webhooks#edicao-feita-pela-api-device).
+- Só em conexão não oficial. Na conexão oficial, a resposta é `422` com
+  `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+
 ## Excluir uma mensagem
 
 `POST /{instanceId}/messages/delete`
@@ -993,6 +1043,34 @@ identificam a mensagem. A API responde `204`, sem corpo.
 A conta só pode excluir mensagens que ela mesma enviou. Em grupos, um
 administrador pode excluir mensagens de outros participantes.
 
+## Pedir uma mensagem indisponível
+
+`POST /{instanceId}/messages/request-unavailable`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "id": "3EB0C7A1B2D3E4F5A6B7",
+  "sender": "123456789012345@lid"
+}
+```
+
+A rota pede ao celular da conta uma cópia de uma mensagem que a instância
+recebeu e não conseguiu decifrar. Use os dados do evento
+[`messages.undecryptable`](/integrations/webhooks#mensagem-nao-decifrada). A API
+responde `204`, sem corpo.
+
+| Campo | Valor |
+|---|---|
+| `jid` | `key.remoteJid` do evento. |
+| `id` | `key.id` do evento. |
+| `sender` | `key.participant` do evento. Obrigatório em grupo. Em conversa individual, o padrão é `jid`. |
+
+- O celular precisa estar ligado e com internet.
+- A cópia chega em `messages.upsert`, com o mesmo `key.id`. Se o celular também
+  não tem a mensagem, nada chega.
+- Só em conexão não oficial.
+
 ## Compatibilidade por tipo de conexão
 
 | Tipo | Não oficial | Oficial (Cloud API) | Instagram |
@@ -1008,11 +1086,15 @@ administrador pode excluir mensagens de outros participantes.
 | Botões | ✅ | ✅ | — |
 | Lista de opções | ✅ | ✅ | — |
 | Cobrança PIX | ✅ | ✅ | — |
+| Enquete | ✅ | — | — |
 | Carrossel | — | ✅ | — |
 | Template | — | ✅ | — |
 | Reagir | ✅ | ✅ | ✅ |
 | Excluir | ✅ | — | — |
+| Editar texto | ✅ | — | — |
+| Pedir mensagem indisponível | ✅ | — | — |
 | Marcar como lida | ✅ | ✅ | — |
 | Citar (`quotedMessageId`), exceto botões, lista e cobrança PIX no não oficial | ✅ | ✅ | ⚠️ |
 | Atendimento humano (`humanAgent`) | — | — | ✅ |
 | Status em grupo (`groupStatus`) | ✅ | — | — |
+| Encaminhada (`forwarded`) | ✅ | — | — |

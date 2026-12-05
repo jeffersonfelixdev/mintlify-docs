@@ -16,10 +16,12 @@ evento acontece na instância. O webhook substitui a consulta periódica
 | `messages.upsert` | A instância recebeu ou enviou uma mensagem |
 | `contacts.preference` | O contato pediu para parar, ou voltou a aceitar, mensagens de marketing. Ou o integrador marcou isso pela API. Só em conexão oficial. Assinatura opt-in |
 | `contacts.identity` | O vínculo entre telefone, BSUID e username de um contato mudou. Só em conexão oficial. Assinatura opt-in |
-| `messages.update` | Em conexão oficial, em número em coexistência com o WhatsApp Business: o contato editou ou apagou uma mensagem recebida. Em conexão não oficial: uma mensagem foi favoritada, desfavoritada ou apagada só para a conta. Assinatura opt-in |
+| `messages.update` | Em conexão oficial, em número em coexistência com o WhatsApp Business: o contato editou ou apagou uma mensagem recebida. Em conexão não oficial: uma mensagem foi favoritada, desfavoritada ou apagada só para a conta, alguém votou numa enquete, ou a API editou uma mensagem. Assinatura opt-in |
+| `messages.undecryptable` | A instância recebeu uma mensagem e não conseguiu decifrá-la. Só em conexão não oficial. Assinatura opt-in |
 | `messages.status` | O estado de uma mensagem enviada mudou. Em conexão oficial: enviada, entregue, lida ou falhou. Em conexão não oficial: entregue, lida ou falhou |
 | `messages.error` | O envio de uma mensagem falhou em definitivo |
 | `connection.update` | A conexão da instância abriu ou fechou |
+| `presence.update` | Um contato assinado ficou online ou offline. Só em conexão não oficial. Assinatura opt-in |
 | `health.update` | A Meta restringiu, advertiu ou baniu a conta, ou mudou o limite de envio do número. Só em conexão oficial. Assinatura opt-in |
 | `group-participants.update` | Participantes entraram, saíram, foram promovidos ou rebaixados em um grupo. Só em conexão não oficial |
 | `groups.update` | Nome, descrição, foto, configurações ou link de convite de um grupo mudaram. Só em conexão não oficial |
@@ -1025,7 +1027,7 @@ Na remoção, `update` vem só com o tipo:
 ```
 
 - `update.kind` é `edited` ou `deleted`. Em conexão não oficial, também
-  `starred`, `unstarred`, `deleted_for_me` ou `media` (veja abaixo).
+  `starred`, `unstarred`, `deleted_for_me`, `media` ou `poll_vote` (veja abaixo).
 - Na edição, `update.message` traz o texto novo (`extendedTextMessage`) ou a
   legenda nova (`imageMessage`, `videoMessage` ou `documentMessage`, com
   `caption`). A mídia não é reenviada. Se a Meta não informa o conteúdo novo,
@@ -1124,6 +1126,57 @@ os mesmos campos do `messages.upsert`.
   Nem todo pedido tem resposta. Sem resposta, o evento não é publicado e a
   mensagem fica sem arquivo.
 - Mensagem de canal não tem reenvio.
+
+#### Voto em enquete (`device`)
+
+Em conexão não oficial, o `update.kind` `poll_vote` informa um voto numa
+enquete. `key.id` é o id da **enquete**, o mesmo do `messages.upsert` do envio.
+O evento chega para as enquetes enviadas pela API e para as enquetes de outras
+pessoas nos grupos da conta.
+
+```json
+{
+  "type": "messages.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "chatId": "120363012345678901@g.us",
+  "key": {
+    "remoteJid": "120363012345678901@g.us",
+    "fromMe": true,
+    "id": "3EB0C7A1B2D3E4F5A6B7"
+  },
+  "update": {
+    "kind": "poll_vote",
+    "voter": "123456789012345@lid",
+    "voterAlt": "5512912345678@s.whatsapp.net",
+    "voterFromMe": false,
+    "voterName": "Maria",
+    "selectedOptions": ["Terça"],
+    "selectedOptionHashes": ["95QsdhB5BINpcqg+D0V3A/mXqsLjRQgn/nz8MBLDKkE="],
+    "voteId": "3EB0D8B2C3E4F5A6B7C8"
+  },
+  "timestamp": 1763920800
+}
+```
+
+| Campo | Significado |
+|---|---|
+| `key.fromMe` | `true` quando a enquete foi enviada pela instância. |
+| `update.voter` | Quem votou. Em grupo, normalmente um LID. |
+| `update.voterAlt` | O outro identificador de quem votou (telefone ou LID), quando o WhatsApp informa. |
+| `update.voterFromMe` | `true` quando o voto saiu de um aparelho da própria conta. |
+| `update.selectedOptionHashes` | SHA-256 do texto de cada opção escolhida, em base64. Vem sempre. |
+| `update.selectedOptions` | Texto das opções escolhidas. Vem preenchido quando a enquete foi enviada pela API desde a última reinicialização da instância. Nos outros casos vem vazio. |
+
+- Cada voto substitui o voto anterior da mesma pessoa.
+- Voto retirado chega com `selectedOptions` e `selectedOptionHashes` vazios.
+- Para achar a opção pelo hash, calcule o SHA-256 do texto de cada opção da
+  enquete e compare em base64.
+
+#### Edição feita pela API (`device`)
+
+A rota [`POST /{instanceId}/messages/edit`](/functions/sending-messages#editar-uma-mensagem)
+publica `messages.update` com `update.kind` `edited`, `key.fromMe: true` e o
+texto novo em `update.message.extendedTextMessage.text`.
 
 ### Escolha de opção em mensagem de lista
 
@@ -1336,6 +1389,69 @@ Meta informa depois de aceitar o envio chega em
   produziu um id de mensagem. Esse formato distingue uma falha da fila de um erro
   da Meta.
 - `trackId` e `trackSource` são os mesmos informados no envio.
+
+### Mensagem não decifrada
+
+Tipo: `messages.undecryptable`
+
+Em conexão não oficial, a instância às vezes recebe uma mensagem e não consegue
+decifrá-la. O WhatsApp pede o reenvio ao remetente sem ação sua; quando dá
+certo, a mensagem chega depois em `messages.upsert`, com o mesmo `key.id`.
+
+```json
+{
+  "type": "messages.undecryptable",
+  "instanceId": "inst_01hxyz1234567890",
+  "chatId": "120363012345678901@g.us",
+  "key": {
+    "remoteJid": "120363012345678901@g.us",
+    "fromMe": false,
+    "id": "3EB0C7A1B2D3E4F5A6B7",
+    "participant": "123456789012345@lid"
+  },
+  "sender": "123456789012345@lid",
+  "senderAlt": "5512912345678@s.whatsapp.net",
+  "pushName": "Maria",
+  "unavailable": false,
+  "unavailableType": null,
+  "timestamp": 1763920800
+}
+```
+
+- `key.participant` só vem em grupo.
+- `unavailable: true` indica que o WhatsApp não entrega o conteúdo a este
+  aparelho. `unavailableType` traz o motivo, por exemplo `view_once`.
+- Se o `messages.upsert` não chegar, peça uma cópia ao celular com
+  [`POST /{instanceId}/messages/request-unavailable`](/functions/sending-messages#pedir-uma-mensagem-indisponivel).
+- A assinatura é opt-in. Inclua `messages.undecryptable` em `subscriptions`.
+
+### Presença de um contato
+
+Tipo: `presence.update`
+
+Em conexão não oficial, o evento informa quando um contato assinado fica online
+ou offline. Assine cada contato com
+[`POST /{instanceId}/contacts/presence/subscribe`](/functions/contacts#assinar-a-presenca-de-um-contato).
+
+```json
+{
+  "type": "presence.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "contact": "5512912345678@s.whatsapp.net",
+  "presence": "unavailable",
+  "lastSeen": 1763920740,
+  "timestamp": 1763920800
+}
+```
+
+- `presence` é `available` (online) ou `unavailable` (offline).
+- `lastSeen` é a hora do visto por último, em segundos Unix. Só vem no offline, e
+  só quando o contato mostra o visto por último. Nos outros casos vem `null`.
+- `contact` é o JID como o WhatsApp informa: telefone (`@s.whatsapp.net`) ou LID
+  (`@lid`).
+- O evento só chega quando a conta está online. Veja
+  [Presença da conta](/functions/profile#presenca-da-conta).
+- A assinatura é opt-in. Inclua `presence.update` em `subscriptions`.
 
 ### Mudança de participantes em grupo
 

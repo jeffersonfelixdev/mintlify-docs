@@ -21,6 +21,7 @@ A ZapperHub envia mensagens para contatos, grupos, comunidades e canais.
 - Localização
 - Botões de ação ou de resposta rápida
 - Lista de opções (menu interativo)
+- Enquete de escolha única (apenas em conexão não oficial)
 - Carrossel (apenas em conexão oficial)
 - Template aprovado pela Meta (apenas em conexão oficial)
 
@@ -41,7 +42,9 @@ com `groupStatus`. Veja [Status em grupo](/functions/sending-messages#status-em-
 ## Outras operações
 
 Além de enviar, a API permite reagir a uma mensagem, marcar mensagens como lidas
-e excluir uma mensagem enviada.
+e excluir uma mensagem enviada. Em conexão não oficial, a API também edita uma
+mensagem de texto enviada e pede ao celular uma mensagem que a instância não
+conseguiu decifrar.
 
 A rota, os campos, os limites e as diferenças entre conexão oficial e não oficial
 de cada tipo estão em [Envio de mensagens](/functions/sending-messages).

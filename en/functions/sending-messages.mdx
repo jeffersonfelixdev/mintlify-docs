@@ -73,6 +73,7 @@ the business: the phone, if known, or the BSUID. Without a link, the response is
 | `expiration` | Text | Disappearing message: `none` (default), `24h`, `7d`, or `90d`. Unofficial connection only. See [Disappearing message](#disappearing-message). |
 | `quotedMessageId` | All queued sends, including template | Id of the message to quote. See [Reply with a quote](#reply-with-a-quote). |
 | `groupStatus` | Text, media (image, video, and audio), audio | Posts the send as a group status. See [Group status](#group-status). |
+| `forwarded` | Text, media, audio, sticker, location, contact | Shows the message as forwarded, with "Forwarded" above the content. Unofficial connection only. On the official connection and on Instagram, the field is ignored. |
 
 ## Reply with a quote
 
@@ -363,6 +364,32 @@ object to vCard 3.0 before the send. Only `fn` (full name) is required.
   }
 }
 ```
+
+## Poll
+
+`POST /{instanceId}/messages/poll`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "name": "Which day is best for the meeting?",
+  "options": ["Monday", "Tuesday", "Wednesday"]
+}
+```
+
+The poll is single choice: each person votes for one option. The route queues
+the send and responds like the other sends, with `status: "scheduled"` and
+`jobId`.
+
+| Field | Rule |
+|---|---|
+| `name` | Question. From 1 to 255 characters. |
+| `options` | From 2 to 12 options, each with up to 100 characters. Repeated options are refused. |
+
+- Unofficial connection only. On the official connection, the response is
+  `422` with `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+- The votes arrive in the `messages.update` webhook with `update.kind`
+  `poll_vote`. See [Poll vote](/en/integrations/webhooks#poll-vote-device).
 
 ## Buttons
 
@@ -993,6 +1020,31 @@ To follow the delivery and the reading of the messages that you sent, subscribe
 to the [`messages.status`](/en/integrations/webhooks#message-delivery-state)
 webhook.
 
+## Edit a message
+
+`POST /{instanceId}/messages/edit`
+
+```json
+{
+  "jid": "5512912345678",
+  "id": "3EB0C7A1B2D3E4F5A6B7",
+  "text": "Corrected text"
+}
+```
+
+The route changes the text of a text message that the instance sent. The edit
+goes out at once, without the queue. The API responds `204`, with no body.
+
+- `jid` is the chat of the message, the same number or group used in the send.
+- `id` is the `key.id` of the `messages.upsert` of the send.
+- Send the edit within 15 minutes after the send, the same limit as the app.
+  The recipient ignores an edit that arrives more than 20 minutes after the
+  send.
+- The route publishes `messages.update` with `update.kind` `edited`. See
+  [Edit made by the API](/en/integrations/webhooks#edit-made-by-the-api-device).
+- Unofficial connection only. On the official connection, the response is
+  `422` with `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+
 ## Delete a message
 
 `POST /{instanceId}/messages/delete`
@@ -1013,6 +1065,34 @@ identify the message. The API responds `204`, with no body.
 The account can delete only messages that it sent. In groups, an admin can delete
 messages from other participants.
 
+## Request an unavailable message
+
+`POST /{instanceId}/messages/request-unavailable`
+
+```json
+{
+  "jid": "120363012345678901@g.us",
+  "id": "3EB0C7A1B2D3E4F5A6B7",
+  "sender": "123456789012345@lid"
+}
+```
+
+The route asks the phone of the account for a copy of a message that the
+instance received and could not decrypt. Use the data of the
+[`messages.undecryptable`](/en/integrations/webhooks#message-not-decrypted)
+event. The API responds `204`, with no body.
+
+| Field | Value |
+|---|---|
+| `jid` | `key.remoteJid` of the event. |
+| `id` | `key.id` of the event. |
+| `sender` | `key.participant` of the event. Required in a group. In a one-to-one chat, the default is `jid`. |
+
+- The phone must be on and connected to the internet.
+- The copy arrives in `messages.upsert`, with the same `key.id`. If the phone
+  does not have the message either, nothing arrives.
+- Unofficial connection only.
+
 ## Compatibility by connection type
 
 | Type | Unofficial | Official (Cloud API) | Instagram |
@@ -1028,11 +1108,15 @@ messages from other participants.
 | Buttons | ✅ | ✅ | — |
 | Option list | ✅ | ✅ | — |
 | PIX charge | ✅ | ✅ | — |
+| Poll | ✅ | — | — |
 | Carousel | — | ✅ | — |
 | Template | — | ✅ | — |
 | React | ✅ | ✅ | ✅ |
 | Delete | ✅ | — | — |
+| Edit text | ✅ | — | — |
+| Request an unavailable message | ✅ | — | — |
 | Mark as read | ✅ | ✅ | — |
 | Quote (`quotedMessageId`), except buttons, list, and PIX charge on unofficial | ✅ | ✅ | ⚠️ |
 | Human agent (`humanAgent`) | — | — | ✅ |
 | Group status (`groupStatus`) | ✅ | — | — |
+| Forwarded (`forwarded`) | ✅ | — | — |

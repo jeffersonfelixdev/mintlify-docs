@@ -21,6 +21,7 @@ ZapperHub sends messages to contacts, groups, communities, and channels.
 - Location
 - Action or quick-reply buttons
 - Option list (interactive menu)
+- Single-choice poll (unofficial connection only)
 - Carousel (official connection only)
 - Template approved by Meta (official connection only)
 
@@ -42,7 +43,9 @@ with `groupStatus`. Refer to
 ## Other operations
 
 In addition to sending, the API lets you react to a message, mark messages as
-read, and delete a sent message.
+read, and delete a sent message. On an unofficial connection, the API also
+edits a sent text message and asks the phone for a message that the instance
+could not decrypt.
 
 The route, the fields, the limits, and the differences between official and
 unofficial connections for each type are in

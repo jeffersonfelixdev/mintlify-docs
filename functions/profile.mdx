@@ -1,0 +1,96 @@
+---
+title: Perfil e privacidade
+description: "Consultar e alterar a privacidade da conta e definir a presença da conta"
+---
+
+## Descrição
+
+As rotas desta página tratam da conta de WhatsApp conectada à instância: os
+ajustes de privacidade e a presença (online ou offline).
+
+As rotas valem só para a conexão não oficial (`device`). Em outro tipo de
+instância, a resposta é `422` com `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
+
+## Privacidade
+
+### Consultar a privacidade
+
+`GET /{instanceId}/profile/privacy`
+
+```json
+{
+  "groupAdd": "contacts",
+  "lastSeen": "contacts",
+  "status": "contacts",
+  "profile": "all",
+  "readReceipts": "all",
+  "callAdd": "all",
+  "online": "match_last_seen",
+  "messages": "all",
+  "defense": "off",
+  "stickers": "contacts"
+}
+```
+
+A API lê os ajustes no WhatsApp na hora da consulta. Um ajuste que o WhatsApp
+não informa vem `null`.
+
+### Alterar a privacidade
+
+`PATCH /{instanceId}/profile/privacy`
+
+```json
+{ "setting": "lastSeen", "value": "none" }
+```
+
+A rota altera um ajuste por vez e devolve todos os ajustes depois da mudança, no
+formato da consulta. A mudança vale no celular e nos outros aparelhos da conta.
+
+| `setting` | Controla | Valores aceitos |
+|---|---|---|
+| `groupAdd` | Quem pode adicionar a conta em grupos | `all`, `contacts`, `contact_blacklist`, `none` |
+| `lastSeen` | Quem vê o visto por último | `all`, `contacts`, `contact_blacklist`, `none` |
+| `status` | Quem vê os status | `all`, `contacts`, `contact_blacklist`, `none` |
+| `profile` | Quem vê a foto do perfil | `all`, `contacts`, `contact_blacklist`, `none` |
+| `readReceipts` | Confirmação de leitura | `all` (ligada), `none` (desligada) |
+| `online` | Quem vê quando a conta está online | `all`, `match_last_seen` |
+| `callAdd` | Ligações de números desconhecidos | `all` (tocam), `known` (silenciadas) |
+
+| Valor | Significado |
+|---|---|
+| `all` | Todos. |
+| `contacts` | Só os contatos. |
+| `contact_blacklist` | Os contatos, menos os excluídos no celular. |
+| `none` | Ninguém. |
+| `match_last_seen` | O mesmo público do visto por último. |
+
+- `messages`, `defense` e `stickers` são só de leitura.
+- Um valor que o ajuste não aceita responde `400`.
+
+<Note>
+Com `readReceipts` em `none`, a conta também deixa de ver a confirmação de
+leitura dos contatos. A rota [Marcar como lida](/functions/sending-messages#marcar-como-lida)
+não mostra os checks azuis ao remetente.
+</Note>
+
+## Presença da conta
+
+`POST /{instanceId}/profile/presence`
+
+```json
+{ "presence": "unavailable" }
+```
+
+A rota marca a conta como online (`available`) ou offline (`unavailable`) para
+os contatos. A API responde `204`, sem corpo.
+
+- A instância fica online a cada conexão. Depois de uma reconexão, envie
+  `unavailable` de novo se quiser a conta offline.
+- Offline, a conta não recebe o evento
+  [`presence.update`](/integrations/webhooks#presenca-de-um-contato) dos
+  contatos assinados.
+
+## Outras rotas de perfil
+
+A foto e o recado do perfil estão na seção *Perfil* da
+[API Reference](/api-reference).

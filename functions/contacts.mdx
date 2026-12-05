@@ -1,6 +1,6 @@
 ---
 title: Contatos
-description: "Consultar o vínculo de identidade, bloquear, gerenciar o opt-out de marketing e excluir os dados de um contato"
+description: "Consultar o vínculo de identidade, bloquear, gerenciar o opt-out de marketing, excluir os dados de um contato e consultar os contatos do aparelho"
 ---
 
 ## Descrição
@@ -11,6 +11,10 @@ Na Cloud API, a ZapperHub guarda, para cada contato que escreve para a empresa:
 - A escolha do contato sobre receber **mensagens de marketing**.
 
 As rotas desta página consultam e alteram esses dados.
+
+Na conexão não oficial (`device`), as rotas de
+[contatos do aparelho](#contatos-do-aparelho) consultam a agenda sincronizada e
+os dados públicos de uma conta, e assinam a presença de um contato.
 
 <Note>
 **Escopo dos dados.** Os dados pertencem à empresa (WABA), não a um número. Todas
@@ -23,6 +27,7 @@ nunca vê esses dados, mesmo com a mesma WABA. O dono e a WABA vêm da instânci
 |---|---|
 | Consulta, opt-out e exclusão | Só Cloud API |
 | Bloqueio e desbloqueio | Cloud API e aparelho (`device`) |
+| Contatos do aparelho | Só aparelho (`device`) |
 
 Em um tipo de instância sem suporte, a resposta é `422` com
 `code: "UNSUPPORTED_FOR_INSTANCE_TYPE"`.
@@ -208,3 +213,106 @@ voltar a escrever, a ZapperHub recria o vínculo, e o opt-out continua a valer.
 - Um contato desconhecido também responde `204`. A API não revela se o contato existia.
 - A rota não publica evento.
 - Quando uma WABA fica sem instância Cloud API, uma rotina diária apaga os dados do dono nessa WABA.
+
+## Contatos do aparelho
+
+As rotas desta seção valem só para a conexão não oficial (`device`). Os dados
+vêm do WhatsApp na hora da consulta. A ZapperHub não guarda uma cópia.
+
+Nestas rotas, o contato é informado pelo telefone com código do país (com ou
+sem `+`) ou pelo JID (`@s.whatsapp.net` ou `@lid`). Um valor em outro formato
+responde `400`.
+
+### Listar os contatos do aparelho
+
+`GET /{instanceId}/contacts`
+
+```json
+{
+  "data": [
+    {
+      "jid": "5512912345678@s.whatsapp.net",
+      "phone": "5512912345678",
+      "fullName": "Maria Souza",
+      "firstName": "Maria",
+      "pushName": "Maria",
+      "businessName": null,
+      "username": null
+    }
+  ]
+}
+```
+
+A lista traz os contatos que o WhatsApp sincronizou com a instância: a agenda do
+celular e as contas com quem a conta conversou. A lista vem inteira, sem
+paginação, em ordem de `jid`.
+
+| Campo | Significado |
+|---|---|
+| `phone` | Telefone do contato. `null` quando `jid` é um LID. |
+| `fullName`, `firstName` | Nome salvo na agenda do celular. |
+| `pushName` | Nome que o contato definiu no próprio perfil. |
+| `businessName` | Nome comercial, quando o contato é uma conta business. |
+
+Um campo sem valor vem `null`.
+
+### Consultar os dados de uma conta
+
+`POST /{instanceId}/contacts/info`
+
+```json
+{ "contacts": ["5512912345678", "123456789012345@lid"] }
+```
+
+Resposta:
+
+```json
+{
+  "data": [
+    {
+      "jid": "5512912345678@s.whatsapp.net",
+      "phone": "5512912345678",
+      "lid": "123456789012345@lid",
+      "status": "Disponível",
+      "pictureId": "1740523200",
+      "verifiedName": null,
+      "username": null,
+      "devices": 2
+    }
+  ]
+}
+```
+
+A rota consulta no WhatsApp os dados públicos de 1 a 50 contas.
+
+| Campo | Significado |
+|---|---|
+| `lid` | LID da conta. |
+| `status` | Recado do perfil. |
+| `pictureId` | Id da foto do perfil. Muda quando a foto muda. |
+| `verifiedName` | Nome comercial verificado. `null` em conta pessoal. |
+| `devices` | Quantidade de aparelhos da conta: o celular e os aparelhos conectados. |
+
+- O que o contato esconde na privacidade vem `null`.
+- Um número sem WhatsApp não vem na resposta. Para conferir se um número tem
+  WhatsApp, use `POST /{instanceId}/contacts/check-numbers`.
+
+### Assinar a presença de um contato
+
+`POST /{instanceId}/contacts/presence/subscribe`
+
+```json
+{ "contact": "5512912345678" }
+```
+
+A rota pede ao WhatsApp os avisos de online e offline do contato. A API
+responde `204`, sem corpo. Cada mudança chega no webhook
+[`presence.update`](/integrations/webhooks#presenca-de-um-contato).
+
+- A assinatura vale até a instância desconectar. Depois de uma reconexão,
+  assine de novo.
+- O aviso só chega quando a conta está online. Veja
+  [Presença da conta](/functions/profile#presenca-da-conta).
+- O aviso só chega se o contato mostra o visto por último e o online na
+  privacidade dele.
+- Grupo não tem presença. Um `@g.us` responde `400`.
