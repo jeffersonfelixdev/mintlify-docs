@@ -194,6 +194,72 @@ Meta ou um token do Instagram expirado.
 }
 ```
 
+#### Motivo da desconexão em conexão não oficial (`device`)
+
+Numa instância de conexão não oficial, o `connection.update` de `close` traz o
+motivo da desconexão e diz se você precisa agir para a instância voltar. Os
+campos `type`, `instanceId` e `connection` continuam iguais, e o evento `open`
+não muda.
+
+| Campo | Tipo | Quando aparece | Descrição |
+| --- | --- | --- | --- |
+| `reason` | string | Sempre que o motivo é conhecido | Motivo da desconexão, conforme a tabela abaixo |
+| `reasonAt` | string ISO 8601 | Junto com `reason` | Quando a desconexão aconteceu |
+| `actionRequired` | boolean | Junto com `reason` | `true` quando você precisa agir para a instância voltar |
+| `bannedUntil` | string ISO 8601 | Só com `reason` igual a `temporarily_banned` | Fim do banimento temporário informado pelo WhatsApp |
+| `autoReconnect.active` | boolean | Junto com `reason` | `true` enquanto a ZapperHub tenta reconectar a instância sozinha |
+| `autoReconnect.until` | string ISO 8601 | Só com `autoReconnect.active` igual a `true` | Até quando a ZapperHub vai tentar |
+
+| `reason` | `actionRequired` | O que aconteceu | O que fazer |
+| --- | --- | --- | --- |
+| `logged_out` | `true` | A sessão foi desvinculada no celular ou pelo WhatsApp | Conecte a instância de novo com QR Code ou código de pareamento |
+| `banned` | `true` | O WhatsApp bloqueou ou baniu o número | Fale com o suporte do WhatsApp. A instância não volta sozinha |
+| `temporarily_banned` | `true` | O WhatsApp suspendeu o número por um tempo | Espere até `bannedUntil` e conecte a instância de novo |
+| `replaced` | `true` | A sessão foi aberta em outro lugar com as mesmas credenciais | Confira quem mais usa o número e conecte a instância de novo |
+| `pairing_expired` | `true` | O QR Code ou o código de pareamento expirou sem leitura | Gere um QR Code ou código novo e leia no celular |
+| `disconnected_by_user` | `false` | A instância foi desconectada pela API ou pelo painel | Nada. Conecte de novo quando quiser |
+| `whatsapp_unavailable` | `false` | O WhatsApp recusou a conexão por instabilidade do próprio serviço | Nada. A ZapperHub tenta reconectar por até 6 horas |
+| `connection_lost` | `false` | A conexão caiu sem recusa do WhatsApp | Nada. A ZapperHub tenta reconectar por até 6 horas |
+| `client_outdated` | `false` | O WhatsApp recusou a versão do cliente de conexão | Nada. A ZapperHub cuida da atualização |
+| `unknown` | `false` | O motivo não foi identificado | Acompanhe `autoReconnect`. Se a instância não voltar, conecte de novo |
+
+Instância desconectada durante uma instabilidade do WhatsApp:
+
+```json
+{
+  "type": "connection.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "connection": "close",
+  "reason": "whatsapp_unavailable",
+  "reasonAt": "2026-12-14T04:20:00.000Z",
+  "actionRequired": false,
+  "autoReconnect": { "active": true, "until": "2026-12-14T10:20:00.000Z" }
+}
+```
+
+Sessão desvinculada no celular:
+
+```json
+{
+  "type": "connection.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "connection": "close",
+  "reason": "logged_out",
+  "reasonAt": "2026-12-14T04:12:48.000Z",
+  "actionRequired": true,
+  "autoReconnect": { "active": false }
+}
+```
+
+- Os campos `reasonAt`, `actionRequired`, `bannedUntil` e `autoReconnect` só
+  aparecem em conexão não oficial. Em conexão oficial e no Instagram, o
+  `connection.update` segue como no exemplo anterior.
+- Se a reconexão automática der certo, você recebe um `connection.update` com
+  `connection: "open"`. Se o prazo terminar sem sucesso, nenhum evento novo é
+  publicado, porque a instância continua desconectada. Consulte
+  [`GET /{instanceId}/connection/state`](/connecting-whatsapp#por-que-a-instância-desconectou)
+  para ver se a reconexão automática segue ativa.
+
 ### Saúde da conta e do número
 
 Tipo: `health.update`

@@ -1492,6 +1492,536 @@
         }
       }
     },
+    "/{instanceId}/connection/state": {
+      "get": {
+        "summary": "Consultar o estado da conexão",
+        "tags": [
+          "Conexão"
+        ],
+        "description": "Retorna o status da conexão da instância sem alterá-lo.\n        Numa instância de conexão não oficial desconectada, informa também o\n        motivo da desconexão, se é preciso agir para a instância voltar e se a\n        plataforma está tentando reconectar sozinha. Esta rota não\n        reconecta a instância e não gera QR Code. Para pedir a conexão, use\n        `GET /{instanceId}/connection`: numa instância desconectada, essa\n        chamada inicia o pareamento e encerra a recuperação automática.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "instanceId",
+            "required": true,
+            "description": "Id da instância"
+          }
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado da conexão. Os campos do motivo aparecem só em instâncias de conexão não oficial com status `close`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "instanceType": {
+                      "type": "string",
+                      "enum": [
+                        "device",
+                        "cloud_api",
+                        "gupshup",
+                        "instagram"
+                      ],
+                      "description": "Tipo de instância"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "connecting",
+                        "close"
+                      ],
+                      "description": "Status da conexão"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "logged_out",
+                        "banned",
+                        "temporarily_banned",
+                        "replaced",
+                        "pairing_expired",
+                        "disconnected_by_user",
+                        "whatsapp_unavailable",
+                        "connection_lost",
+                        "client_outdated",
+                        "unknown"
+                      ],
+                      "description": "Motivo do último fechamento ou queda da conexão"
+                    },
+                    "reasonAt": {
+                      "type": "string",
+                      "description": "Quando o fechamento ou a queda aconteceu, em ISO 8601"
+                    },
+                    "actionRequired": {
+                      "type": "boolean",
+                      "description": "`true` quando o cliente precisa agir para a instância voltar, por exemplo parear de novo"
+                    },
+                    "bannedUntil": {
+                      "description": "Fim do banimento temporário informado pelo WhatsApp, em ISO 8601. Só com `reason = temporarily_banned`",
+                      "type": "string"
+                    },
+                    "autoReconnect": {
+                      "type": "object",
+                      "properties": {
+                        "active": {
+                          "type": "boolean",
+                          "description": "`true` enquanto a plataforma estiver tentando reconectar"
+                        },
+                        "until": {
+                          "description": "Até quando a plataforma vai tentar, em ISO 8601. Só com `active = true`",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "active"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Estado da recuperação automática da conexão"
+                    }
+                  },
+                  "required": [
+                    "instanceType",
+                    "status"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Estado da conexão. Os campos do motivo aparecem só em instâncias de conexão não oficial com status `close`."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida: corpo, parâmetros ou query fora do schema (com `validation`), ou instância sem conexão ativa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Mensagem legível do que ocorreu."
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Classe do erro — `Bad Request`, `Application Error`, `Too Many Requests` ou `Internal Server Error`."
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Status HTTP da resposta, repetido no corpo."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Código estável do erro, para tratamento programático. Presente nos erros que o carregam — ex.: `POST_NOT_FOUND`."
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "Mensagem original do provedor, presente em `PROVIDER_ERROR`."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "number",
+                          "description": "Código original do erro da Meta."
+                        },
+                        "subcode": {
+                          "type": "number",
+                          "description": "Subcódigo original da Meta, escopado pelo código."
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "Título do erro da Meta."
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Mensagem original da Meta."
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": {},
+                      "description": "Erro da Meta com o código e o subcódigo originais. Presente nas recusas e falhas do provedor (`PROVIDER_REJECTED`, `PROVIDER_ERROR`, `RATE_LIMITED`)."
+                    },
+                    "localizedMessage": {
+                      "type": "string",
+                      "description": "Texto em português para o código da Meta, quando conhecido. Igual a `message` em `PROVIDER_REJECTED`."
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {},
+                      "description": "Contexto estruturado do erro — ex.: `{ optedOutAt, source }` em `MARKETING_OPT_OUT`."
+                    },
+                    "validation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "keyword": {
+                            "type": "string",
+                            "description": "Tipo da violação — ex.: `invalid_type`."
+                          },
+                          "instancePath": {
+                            "type": "string",
+                            "description": "Caminho do campo rejeitado dentro do corpo — ex.: `/jid`."
+                          },
+                          "schemaPath": {
+                            "type": "string",
+                            "description": "Caminho da regra violada no schema."
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "Descrição legível da violação."
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": {},
+                            "description": "Detalhes da violação — ex.: `{ \"expected\": \"string\" }`."
+                          }
+                        },
+                        "additionalProperties": {},
+                        "description": "Violação individual de schema."
+                      },
+                      "description": "Violações de schema, presente apenas nos `400` de validação do corpo, dos parâmetros ou da query."
+                    }
+                  },
+                  "additionalProperties": {},
+                  "description": "Requisição inválida: corpo, parâmetros ou query fora do schema (com `validation`), ou instância sem conexão ativa."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Mensagem legível do que ocorreu."
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Classe do erro — `Bad Request`, `Application Error`, `Too Many Requests` ou `Internal Server Error`."
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Status HTTP da resposta, repetido no corpo."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Código estável do erro, para tratamento programático. Presente nos erros que o carregam — ex.: `POST_NOT_FOUND`."
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "Mensagem original do provedor, presente em `PROVIDER_ERROR`."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "number",
+                          "description": "Código original do erro da Meta."
+                        },
+                        "subcode": {
+                          "type": "number",
+                          "description": "Subcódigo original da Meta, escopado pelo código."
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "Título do erro da Meta."
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Mensagem original da Meta."
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": {},
+                      "description": "Erro da Meta com o código e o subcódigo originais. Presente nas recusas e falhas do provedor (`PROVIDER_REJECTED`, `PROVIDER_ERROR`, `RATE_LIMITED`)."
+                    },
+                    "localizedMessage": {
+                      "type": "string",
+                      "description": "Texto em português para o código da Meta, quando conhecido. Igual a `message` em `PROVIDER_REJECTED`."
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {},
+                      "description": "Contexto estruturado do erro — ex.: `{ optedOutAt, source }` em `MARKETING_OPT_OUT`."
+                    },
+                    "validation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "keyword": {
+                            "type": "string",
+                            "description": "Tipo da violação — ex.: `invalid_type`."
+                          },
+                          "instancePath": {
+                            "type": "string",
+                            "description": "Caminho do campo rejeitado dentro do corpo — ex.: `/jid`."
+                          },
+                          "schemaPath": {
+                            "type": "string",
+                            "description": "Caminho da regra violada no schema."
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "Descrição legível da violação."
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": {},
+                            "description": "Detalhes da violação — ex.: `{ \"expected\": \"string\" }`."
+                          }
+                        },
+                        "additionalProperties": {},
+                        "description": "Violação individual de schema."
+                      },
+                      "description": "Violações de schema, presente apenas nos `400` de validação do corpo, dos parâmetros ou da query."
+                    }
+                  },
+                  "additionalProperties": {},
+                  "description": "Chave de API ausente ou inválida."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Instância não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Mensagem legível do que ocorreu."
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Classe do erro — `Bad Request`, `Application Error`, `Too Many Requests` ou `Internal Server Error`."
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Status HTTP da resposta, repetido no corpo."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Código estável do erro, para tratamento programático. Presente nos erros que o carregam — ex.: `POST_NOT_FOUND`."
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "Mensagem original do provedor, presente em `PROVIDER_ERROR`."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "number",
+                          "description": "Código original do erro da Meta."
+                        },
+                        "subcode": {
+                          "type": "number",
+                          "description": "Subcódigo original da Meta, escopado pelo código."
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "Título do erro da Meta."
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Mensagem original da Meta."
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": {},
+                      "description": "Erro da Meta com o código e o subcódigo originais. Presente nas recusas e falhas do provedor (`PROVIDER_REJECTED`, `PROVIDER_ERROR`, `RATE_LIMITED`)."
+                    },
+                    "localizedMessage": {
+                      "type": "string",
+                      "description": "Texto em português para o código da Meta, quando conhecido. Igual a `message` em `PROVIDER_REJECTED`."
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {},
+                      "description": "Contexto estruturado do erro — ex.: `{ optedOutAt, source }` em `MARKETING_OPT_OUT`."
+                    },
+                    "validation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "keyword": {
+                            "type": "string",
+                            "description": "Tipo da violação — ex.: `invalid_type`."
+                          },
+                          "instancePath": {
+                            "type": "string",
+                            "description": "Caminho do campo rejeitado dentro do corpo — ex.: `/jid`."
+                          },
+                          "schemaPath": {
+                            "type": "string",
+                            "description": "Caminho da regra violada no schema."
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "Descrição legível da violação."
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": {},
+                            "description": "Detalhes da violação — ex.: `{ \"expected\": \"string\" }`."
+                          }
+                        },
+                        "additionalProperties": {},
+                        "description": "Violação individual de schema."
+                      },
+                      "description": "Violações de schema, presente apenas nos `400` de validação do corpo, dos parâmetros ou da query."
+                    }
+                  },
+                  "additionalProperties": {},
+                  "description": "Instância não encontrada."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições excedido. Aguarde e repita — é o único 4xx retentável.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Mensagem legível do que ocorreu."
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Classe do erro — `Bad Request`, `Application Error`, `Too Many Requests` ou `Internal Server Error`."
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Status HTTP da resposta, repetido no corpo."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Código estável do erro, para tratamento programático. Presente nos erros que o carregam — ex.: `POST_NOT_FOUND`."
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "Mensagem original do provedor, presente em `PROVIDER_ERROR`."
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "number",
+                          "description": "Código original do erro da Meta."
+                        },
+                        "subcode": {
+                          "type": "number",
+                          "description": "Subcódigo original da Meta, escopado pelo código."
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "Título do erro da Meta."
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Mensagem original da Meta."
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": {},
+                      "description": "Erro da Meta com o código e o subcódigo originais. Presente nas recusas e falhas do provedor (`PROVIDER_REJECTED`, `PROVIDER_ERROR`, `RATE_LIMITED`)."
+                    },
+                    "localizedMessage": {
+                      "type": "string",
+                      "description": "Texto em português para o código da Meta, quando conhecido. Igual a `message` em `PROVIDER_REJECTED`."
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {},
+                      "description": "Contexto estruturado do erro — ex.: `{ optedOutAt, source }` em `MARKETING_OPT_OUT`."
+                    },
+                    "validation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "keyword": {
+                            "type": "string",
+                            "description": "Tipo da violação — ex.: `invalid_type`."
+                          },
+                          "instancePath": {
+                            "type": "string",
+                            "description": "Caminho do campo rejeitado dentro do corpo — ex.: `/jid`."
+                          },
+                          "schemaPath": {
+                            "type": "string",
+                            "description": "Caminho da regra violada no schema."
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "Descrição legível da violação."
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": {},
+                            "description": "Detalhes da violação — ex.: `{ \"expected\": \"string\" }`."
+                          }
+                        },
+                        "additionalProperties": {},
+                        "description": "Violação individual de schema."
+                      },
+                      "description": "Violações de schema, presente apenas nos `400` de validação do corpo, dos parâmetros ou da query."
+                    }
+                  },
+                  "additionalProperties": {},
+                  "description": "Limite de requisições excedido. Aguarde e repita — é o único 4xx retentável."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/{instanceId}/session": {
       "post": {
         "summary": "Importar sessão do WhatsApp",

@@ -195,6 +195,72 @@ removed at Meta or an expired Instagram token.
 }
 ```
 
+#### Disconnection reason on unofficial connections (`device`)
+
+On an unofficial connection instance, the `close` `connection.update` carries
+the reason for the disconnection and tells you whether you need to act for the
+instance to come back. The `type`, `instanceId`, and `connection` fields stay
+the same, and the `open` event does not change.
+
+| Field | Type | When it appears | Description |
+| --- | --- | --- | --- |
+| `reason` | string | Whenever the reason is known | Reason for the disconnection, as in the table below |
+| `reasonAt` | ISO 8601 string | Together with `reason` | When the disconnection happened |
+| `actionRequired` | boolean | Together with `reason` | `true` when you need to act for the instance to come back |
+| `bannedUntil` | ISO 8601 string | Only when `reason` is `temporarily_banned` | End of the temporary ban reported by WhatsApp |
+| `autoReconnect.active` | boolean | Together with `reason` | `true` while ZapperHub tries to reconnect the instance on its own |
+| `autoReconnect.until` | ISO 8601 string | Only when `autoReconnect.active` is `true` | How long ZapperHub will keep trying |
+
+| `reason` | `actionRequired` | What happened | What to do |
+| --- | --- | --- | --- |
+| `logged_out` | `true` | The session was unlinked on the phone or by WhatsApp | Connect the instance again with a QR code or pairing code |
+| `banned` | `true` | WhatsApp blocked or banned the number | Contact WhatsApp support. The instance does not come back on its own |
+| `temporarily_banned` | `true` | WhatsApp suspended the number for a while | Wait until `bannedUntil` and connect the instance again |
+| `replaced` | `true` | The session was opened elsewhere with the same credentials | Check who else uses the number and connect the instance again |
+| `pairing_expired` | `true` | The QR code or pairing code expired without being read | Generate a new QR code or pairing code and read it on the phone |
+| `disconnected_by_user` | `false` | The instance was disconnected through the API or the dashboard | Nothing. Connect again whenever you want |
+| `whatsapp_unavailable` | `false` | WhatsApp refused the connection because of an instability on its side | Nothing. ZapperHub tries to reconnect for up to 6 hours |
+| `connection_lost` | `false` | The connection dropped without a refusal from WhatsApp | Nothing. ZapperHub tries to reconnect for up to 6 hours |
+| `client_outdated` | `false` | WhatsApp refused the version of the connection client | Nothing. ZapperHub handles the update |
+| `unknown` | `false` | The reason was not identified | Watch `autoReconnect`. If the instance does not come back, connect it again |
+
+Instance disconnected during a WhatsApp instability:
+
+```json
+{
+  "type": "connection.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "connection": "close",
+  "reason": "whatsapp_unavailable",
+  "reasonAt": "2026-12-14T04:20:00.000Z",
+  "actionRequired": false,
+  "autoReconnect": { "active": true, "until": "2026-12-14T10:20:00.000Z" }
+}
+```
+
+Session unlinked on the phone:
+
+```json
+{
+  "type": "connection.update",
+  "instanceId": "inst_01hxyz1234567890",
+  "connection": "close",
+  "reason": "logged_out",
+  "reasonAt": "2026-12-14T04:12:48.000Z",
+  "actionRequired": true,
+  "autoReconnect": { "active": false }
+}
+```
+
+- The `reasonAt`, `actionRequired`, `bannedUntil`, and `autoReconnect` fields
+  only appear on unofficial connections. On official connections and on
+  Instagram, `connection.update` stays as in the previous example.
+- If the automatic reconnection succeeds, you receive a `connection.update` with
+  `connection: "open"`. If the window ends without success, no new event is
+  published, because the instance stays disconnected. Call
+  [`GET /{instanceId}/connection/state`](/en/connecting-whatsapp#why-the-instance-disconnected)
+  to check whether the automatic reconnection is active.
+
 ### Account and number health
 
 Type: `health.update`

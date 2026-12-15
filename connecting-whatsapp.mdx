@@ -45,3 +45,56 @@ O status da instância muda para **Conectado**.
 Se a conexão falhar depois da leitura, aguarde o QR Code atualizar. O QR Code
 muda a cada 60 segundos. Leia o novo QR Code.
 </Note>
+
+## Por que a instância desconectou
+
+Quando uma instância de conexão não oficial desconecta, a ZapperHub registra o
+motivo e informa se você precisa agir. O motivo chega no webhook
+`connection.update` e pode ser consultado a qualquer momento pela API.
+
+| Motivo (`reason`) | O que fazer |
+| --- | --- |
+| `logged_out` | A sessão foi desvinculada no celular ou pelo WhatsApp. Conecte de novo pelo QR Code ou pelo código de pareamento |
+| `banned` | O WhatsApp bloqueou ou baniu o número. Fale com o suporte do WhatsApp |
+| `temporarily_banned` | O WhatsApp suspendeu o número por um tempo. Espere até a data em `bannedUntil` e conecte de novo |
+| `replaced` | A sessão foi aberta em outro lugar. Confira quem mais usa o número e conecte de novo |
+| `pairing_expired` | O QR Code ou o código de pareamento expirou sem leitura. Gere um novo e leia no celular |
+| `disconnected_by_user` | A instância foi desconectada pela API ou pelo painel. Conecte de novo quando quiser |
+| `whatsapp_unavailable` | Instabilidade do próprio WhatsApp. A ZapperHub tenta reconectar sozinha |
+| `connection_lost` | A conexão caiu sem recusa do WhatsApp. A ZapperHub tenta reconectar sozinha |
+| `client_outdated` | O WhatsApp recusou a versão do cliente de conexão. A ZapperHub cuida da atualização |
+| `unknown` | Motivo não identificado. A ZapperHub tenta reconectar sozinha |
+
+O campo `actionRequired` resume a tabela: com `true`, a instância só volta
+depois de uma ação sua.
+
+### Reconexão automática
+
+Nos motivos `whatsapp_unavailable`, `connection_lost` e `unknown`, se a sessão
+continua vinculada ao celular, a ZapperHub tenta reconectar a instância por até
+6 horas, sem gerar QR Code. Se der certo, a instância volta para **Conectado** e
+você recebe um `connection.update` com `connection: "open"`. Se o prazo
+terminar, a instância fica desconectada e você conecta de novo pelo QR Code.
+
+### Consultar o motivo pela API
+
+Use [`GET /{instanceId}/connection/state`](/api-reference/conexão/consultar-o-estado-da-conexão) para saber o status,
+o motivo e se a reconexão automática está ativa:
+
+```json
+{
+  "instanceType": "device",
+  "status": "close",
+  "reason": "whatsapp_unavailable",
+  "reasonAt": "2026-12-14T04:20:00.000Z",
+  "actionRequired": false,
+  "autoReconnect": { "active": true, "until": "2026-12-14T10:20:00.000Z" }
+}
+```
+
+Essa consulta não muda nada na instância. Já o `GET /{instanceId}/connection`
+pede a conexão: numa instância desconectada, ele gera um QR Code e encerra a
+reconexão automática. Use-o só quando quiser conectar de novo.
+
+Os campos de cada motivo estão em
+[Atualização da conexão](/integrations/webhooks#atualização-da-conexão).

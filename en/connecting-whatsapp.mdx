@@ -45,3 +45,58 @@ The instance status changes to **Connected**.
 If the connection fails after the scan, wait for the QR code to refresh. The QR
 code changes every 60 seconds. Scan the new QR code.
 </Note>
+
+## Why the instance disconnected
+
+When an unofficial connection instance disconnects, ZapperHub records the reason
+and tells you whether you need to act. The reason arrives in the
+`connection.update` webhook and can be checked at any time through the API.
+
+| Reason (`reason`) | What to do |
+| --- | --- |
+| `logged_out` | The session was unlinked on the phone or by WhatsApp. Connect again with the QR code or the pairing code |
+| `banned` | WhatsApp blocked or banned the number. Contact WhatsApp support |
+| `temporarily_banned` | WhatsApp suspended the number for a while. Wait until the date in `bannedUntil` and connect again |
+| `replaced` | The session was opened elsewhere. Check who else uses the number and connect again |
+| `pairing_expired` | The QR code or pairing code expired without being read. Generate a new one and read it on the phone |
+| `disconnected_by_user` | The instance was disconnected through the API or the dashboard. Connect again whenever you want |
+| `whatsapp_unavailable` | An instability on WhatsApp's side. ZapperHub tries to reconnect on its own |
+| `connection_lost` | The connection dropped without a refusal from WhatsApp. ZapperHub tries to reconnect on its own |
+| `client_outdated` | WhatsApp refused the version of the connection client. ZapperHub handles the update |
+| `unknown` | The reason was not identified. ZapperHub tries to reconnect on its own |
+
+The `actionRequired` field sums up the table: when it is `true`, the instance
+only comes back after you act.
+
+### Automatic reconnection
+
+For the `whatsapp_unavailable`, `connection_lost`, and `unknown` reasons, if the
+session remains linked to the phone, ZapperHub tries to reconnect the instance
+for up to 6 hours, without generating a QR code. If it succeeds, the instance
+goes back to **Connected** and you receive a `connection.update` with
+`connection: "open"`. If the window ends, the instance stays disconnected and
+you connect it again with the QR code.
+
+### Check the reason through the API
+
+Call [`GET /{instanceId}/connection/state`](/api-reference/conexão/consultar-o-estado-da-conexão) to get the status,
+the reason, and whether the automatic reconnection is active:
+
+```json
+{
+  "instanceType": "device",
+  "status": "close",
+  "reason": "whatsapp_unavailable",
+  "reasonAt": "2026-12-14T04:20:00.000Z",
+  "actionRequired": false,
+  "autoReconnect": { "active": true, "until": "2026-12-14T10:20:00.000Z" }
+}
+```
+
+This call changes nothing on the instance. `GET /{instanceId}/connection`, on
+the other hand, requests the connection: on a disconnected instance, it
+generates a QR code and ends the automatic reconnection. Use it only when you
+want to connect again.
+
+The fields for each reason are in
+[Connection update](/en/integrations/webhooks#connection-update).
