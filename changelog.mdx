@@ -3,6 +3,44 @@ title: Novidades
 description: "Mudanças na API da ZapperHub e avisos de mudança de comportamento"
 ---
 
+<Update label="Dezembro de 2026" description="Motivo da desconexão e reconexão automática da conexão não oficial" tags={["API", "Webhooks"]}>
+
+Em conexão não oficial, a instância informa por que desconectou e se você
+precisa agir para ela voltar. Quando a queda vem de instabilidade, a ZapperHub
+tenta reconectar sozinha por até 6 horas.
+
+## Motivo no `connection.update`
+
+O `connection.update` de `close` traz os campos `reason`, `reasonAt`,
+`actionRequired`, `bannedUntil` e `autoReconnect`. Os campos `type`,
+`instanceId` e `connection` não mudam, e o evento `open` continua igual. Veja
+[Motivo da desconexão](/integrations/webhooks#motivo-da-desconexão-em-conexão-não-oficial-device).
+
+## Rota nova
+
+- `GET /{instanceId}/connection/state`: devolve o status da instância e o
+  motivo da última desconexão, sem disparar reconexão. Veja
+  [Consultar o estado da conexão](/api-reference/conexão/consultar-o-estado-da-conexão).
+
+## Mudanças de comportamento
+
+- **Reconexão automática por até 6 horas** quando o WhatsApp fica instável, a
+  conexão cai sem recusa ou o motivo não é identificado, desde que a sessão
+  continue vinculada ao celular. O campo `autoReconnect.until` diz até quando a
+  ZapperHub tenta. Veja
+  [Reconexão automática](/connecting-whatsapp#reconexão-automática).
+- **Sessão desvinculada no celular não gera QR Code sozinha.** A instância vai
+  para `close` com `reason` igual a `logged_out`, e você conecta de novo quando
+  quiser.
+- **QR Code ou código de pareamento expirado** leva a instância para `close`
+  com `reason` igual a `pairing_expired`, com `connection.update`. Uma
+  instância em `connecting` sem pareamento em andamento também passa para
+  `close` com esse motivo.
+- Instâncias desconectadas antes desta mudança não têm motivo registrado. O
+  `close` delas sai sem os campos novos até a próxima desconexão.
+
+</Update>
+
 <Update label="Dezembro de 2026" description="Enquete, edição, privacidade, presença e contatos do aparelho" tags={["API", "Webhooks"]}>
 
 Em conexão não oficial, a API tem rotas novas de mensagem, de perfil e de

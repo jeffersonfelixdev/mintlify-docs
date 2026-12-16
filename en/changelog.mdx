@@ -3,6 +3,45 @@ title: Changelog
 description: "Changes to the ZapperHub API and notices of behavior changes"
 ---
 
+<Update label="December 2026" description="Disconnection reason and automatic reconnection on the unofficial connection" tags={["API", "Webhooks"]}>
+
+On the unofficial connection, the instance tells you why it disconnected and
+whether you need to act for it to come back. When the drop comes from
+instability, ZapperHub tries to reconnect it on its own for up to 6 hours.
+
+## Reason in `connection.update`
+
+The `close` `connection.update` carries the `reason`, `reasonAt`,
+`actionRequired`, `bannedUntil`, and `autoReconnect` fields. The `type`,
+`instanceId`, and `connection` fields do not change, and the `open` event stays
+the same. See
+[Disconnection reason](/en/integrations/webhooks#disconnection-reason-on-unofficial-connections-device).
+
+## New route
+
+- `GET /{instanceId}/connection/state`: returns the instance status and the
+  reason for the last disconnection, without triggering a reconnection. See
+  [Check the connection state](/api-reference/conexão/consultar-o-estado-da-conexão).
+
+## Behavior changes
+
+- **Automatic reconnection for up to 6 hours** when WhatsApp is unstable, the
+  connection drops without a refusal, or the reason is not identified, as long
+  as the session stays linked to the phone. The `autoReconnect.until` field says how
+  long ZapperHub keeps trying. See
+  [Automatic reconnection](/en/connecting-whatsapp#automatic-reconnection).
+- **A session unlinked on the phone does not generate a QR Code on its own.**
+  The instance goes to `close` with `reason` set to `logged_out`, and you
+  connect it again when you want.
+- **An expired QR Code or pairing code** takes the instance to `close` with
+  `reason` set to `pairing_expired`, with a `connection.update`. An instance in
+  `connecting` with no pairing in progress also goes to `close` with that
+  reason.
+- Instances disconnected before this change have no recorded reason. Their
+  `close` comes without the new fields until the next disconnection.
+
+</Update>
+
 <Update label="December 2026" description="Poll, edit, privacy, presence, and device contacts" tags={["API", "Webhooks"]}>
 
 On the unofficial connection, the API has new message, profile, and contact
