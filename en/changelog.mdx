@@ -3,6 +3,23 @@ title: Changelog
 description: "Changes to the ZapperHub API and notices of behavior changes"
 ---
 
+<Update label="December 2026" description="Media address on all instances" tags={["Webhooks", "DEVICE"]}>
+
+## Media address on all instances
+
+Since December 15, 2026, media from every instance on the unofficial connection
+uses the address `https://storage.zapperhub.com`. Until that date, some of them
+still generated URLs on `https://storage.zapperapi.com`.
+
+- The URLs already issued on the previous address stay valid until the file expires.
+- The previous address, `https://storage.zapperapi.com`, will be shut down on
+  **January 31, 2027**.
+- If your application validates the domain of `mediaUrl`, accept `storage.zapperhub.com`.
+
+See [File storage](/en/definitions/storage).
+
+</Update>
+
 <Update label="December 2026" description="Disconnection reason and automatic reconnection on the unofficial connection" tags={["API", "Webhooks"]}>
 
 On the unofficial connection, the instance tells you why it disconnected and

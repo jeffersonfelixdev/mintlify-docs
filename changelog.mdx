@@ -3,6 +3,23 @@ title: Novidades
 description: "Mudanças na API da ZapperHub e avisos de mudança de comportamento"
 ---
 
+<Update label="Dezembro de 2026" description="Endereço da mídia em todas as instâncias" tags={["Webhooks", "DEVICE"]}>
+
+## Endereço da mídia em todas as instâncias
+
+Desde 15 de dezembro de 2026, a mídia de todas as instâncias de conexão não
+oficial usa o endereço `https://storage.zapperhub.com`. Até essa data, parte
+delas ainda gerava URLs em `https://storage.zapperapi.com`.
+
+- As URLs já emitidas no endereço anterior continuam válidas até o arquivo expirar.
+- O endereço anterior, `https://storage.zapperapi.com`, será desligado em
+  **31 de janeiro de 2027**.
+- Se a sua aplicação valida o domínio da `mediaUrl`, aceite `storage.zapperhub.com`.
+
+Veja [Armazenamento de arquivos](/definitions/storage).
+
+</Update>
+
 <Update label="Dezembro de 2026" description="Motivo da desconexão e reconexão automática da conexão não oficial" tags={["API", "Webhooks"]}>
 
 Em conexão não oficial, a instância informa por que desconectou e se você
