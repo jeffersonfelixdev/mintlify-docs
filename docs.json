@@ -312,6 +312,128 @@
       "twitter:image": "https://zapperhub.com/assets/sharing-image.png"
     }
   },
+  "redirects": [
+    {
+      "source": "/api-reference/canais/listar-newsletters",
+      "destination": "/api-reference/canais/listar-canais"
+    },
+    {
+      "source": "/api-reference/cloud-api/sincronizar-templates-de-mensagens",
+      "destination": "/api-reference/cloud-api/sincronizar-templates-de-mensagens-com-a-meta"
+    },
+    {
+      "source": "/api-reference/canais/deletar-canal",
+      "destination": "/api-reference/canais/apagar-canal"
+    },
+    {
+      "source": "/api-reference/canais/obter-dados-do-canal",
+      "destination": "/api-reference/canais/consultar-canal"
+    },
+    {
+      "source": "/api-reference/canais/upload-da-imagem-de-perfil-do-canal",
+      "destination": "/api-reference/canais/alterar-foto-do-canal"
+    },
+    {
+      "source": "/api-reference/contatos/listar-contatos",
+      "destination": "/api-reference/contatos/listar-contatos-do-aparelho"
+    },
+    {
+      "source": "/api-reference/elevenlabs/buscar-configurações-da-elevenlabs",
+      "destination": "/api-reference/elevenlabs/obter-configurações-de-texto-para-voz"
+    },
+    {
+      "source": "/api-reference/elevenlabs/buscar-configura%C3%A7%C3%B5es-da-elevenlabs",
+      "destination": "/api-reference/elevenlabs/obter-configurações-de-texto-para-voz"
+    },
+    {
+      "source": "/api-reference/grupos/obter-código-de-convite",
+      "destination": "/api-reference/grupos/obter-link-de-convite-do-grupo"
+    },
+    {
+      "source": "/api-reference/grupos/obter-c%C3%B3digo-de-convite",
+      "destination": "/api-reference/grupos/obter-link-de-convite-do-grupo"
+    },
+    {
+      "source": "/api-reference/integrações/ativar-ou-desativar-uma-integração",
+      "destination": "/api-reference/integrações/ativardesativar-integração"
+    },
+    {
+      "source": "/api-reference/integra%C3%A7%C3%B5es/ativar-ou-desativar-uma-integra%C3%A7%C3%A3o",
+      "destination": "/api-reference/integrações/ativardesativar-integração"
+    },
+    {
+      "source": "/api-reference/integrações/criar-integração",
+      "destination": "/api-reference/integrações/criaratualizar-integração"
+    },
+    {
+      "source": "/api-reference/integra%C3%A7%C3%B5es/criar-integra%C3%A7%C3%A3o",
+      "destination": "/api-reference/integrações/criaratualizar-integração"
+    },
+    {
+      "source": "/api-reference/mensagens/enviar-mensagem-com-carousel",
+      "destination": "/api-reference/mensagens/enviar-carrossel"
+    },
+    {
+      "source": "/api-reference/privacidade/atualizar-configurações-de-privacidade",
+      "destination": "/api-reference/perfil/alterar-privacidade"
+    },
+    {
+      "source": "/api-reference/privacidade/atualizar-configura%C3%A7%C3%B5es-de-privacidade",
+      "destination": "/api-reference/perfil/alterar-privacidade"
+    },
+    {
+      "source": "/api-reference/privacidade/obter-configurações-de-privacidade",
+      "destination": "/api-reference/perfil/consultar-privacidade"
+    },
+    {
+      "source": "/api-reference/privacidade/obter-configura%C3%A7%C3%B5es-de-privacidade",
+      "destination": "/api-reference/perfil/consultar-privacidade"
+    },
+    {
+      "source": "/api-reference/privacidade/bloquear-usuário",
+      "destination": "/api-reference/contatos/bloquear-um-contato"
+    },
+    {
+      "source": "/api-reference/privacidade/bloquear-usu%C3%A1rio",
+      "destination": "/api-reference/contatos/bloquear-um-contato"
+    },
+    {
+      "source": "/api-reference/privacidade/desbloquear-usuário",
+      "destination": "/api-reference/contatos/desbloquear-um-contato"
+    },
+    {
+      "source": "/api-reference/privacidade/desbloquear-usu%C3%A1rio",
+      "destination": "/api-reference/contatos/desbloquear-um-contato"
+    },
+    {
+      "source": "/api-reference/privacidade/obter-lista-de-bloqueio",
+      "destination": "/api-reference/contatos/listar-contatos-bloqueados"
+    },
+    {
+      "source": "/api-reference/privacidade/obter-lista-de-usuários-bloqueados",
+      "destination": "/api-reference/contatos/listar-contatos-bloqueados"
+    },
+    {
+      "source": "/api-reference/privacidade/obter-lista-de-usu%C3%A1rios-bloqueados",
+      "destination": "/api-reference/contatos/listar-contatos-bloqueados"
+    },
+    {
+      "source": "/api-reference/webhook/apagar-webhook",
+      "destination": "/api-reference/webhook/remover-webhook-legado"
+    },
+    {
+      "source": "/api-reference/webhook/criar-webhook-legado",
+      "destination": "/api-reference/webhook/criaratualizar-webhook-legado"
+    },
+    {
+      "source": "/en/api-reference",
+      "destination": "/api-reference"
+    },
+    {
+      "source": "/en/api-reference/:slug*",
+      "destination": "/api-reference/:slug*"
+    }
+  ],
   "footer": {
     "socials": {}
   }
