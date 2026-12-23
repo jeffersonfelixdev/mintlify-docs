@@ -705,7 +705,9 @@ mensagem inteira com `400`.
 </Warning>
 
 A resposta do contato chega no webhook `messages.upsert`, em
-`message.buttonsResponseMessage`.
+`message.buttonsResponseMessage`. O `id` do botão tocado vem em
+`selectedButtonId` e o texto em `selectedDisplayText`, nos dois tipos de
+instância. Veja o [formato do evento](/integrations/webhooks).
 
 ## Lista de opções
 

@@ -713,7 +713,9 @@ whole message with `400`.
 </Warning>
 
 The reply of the contact arrives in the `messages.upsert` webhook, in
-`message.buttonsResponseMessage`.
+`message.buttonsResponseMessage`. The `id` of the tapped button comes in
+`selectedButtonId` and the text in `selectedDisplayText`, on both instance
+types. See the [event format](/en/integrations/webhooks).
 
 ## Option list
 

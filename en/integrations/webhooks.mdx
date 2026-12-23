@@ -1410,7 +1410,19 @@ channels.
 </Note>
 
 The reply to a message with buttons arrives the same way, in
-`message.buttonsResponseMessage`.
+`message.buttonsResponseMessage`:
+
+- `message.buttonsResponseMessage.selectedButtonId`: the `id` of the tapped button, as defined at the send.
+- `message.buttonsResponseMessage.selectedDisplayText`: the displayed text of the button.
+- `message.buttonsResponseMessage.contextInfo.stanzaId`: the id of the original message with buttons.
+
+<Note>
+On unofficial instances, the `buttonsResponseMessage` block may also carry
+native provider fields, which vary with the app of the contact
+(`selectedButtonID`, `selectedIndex`, `type`, `contextInfo.stanzaID`). Read
+`selectedButtonId`, `selectedDisplayText`, and `contextInfo.stanzaId`, which are
+always present.
+</Note>
 
 ### Message delivery state
 

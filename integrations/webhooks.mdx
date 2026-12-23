@@ -1403,7 +1403,19 @@ só `selectedButtonId` e `selectedDisplayText` funciona nos dois canais.
 </Note>
 
 A resposta a uma mensagem com botões chega da mesma forma, em
-`message.buttonsResponseMessage`.
+`message.buttonsResponseMessage`:
+
+- `message.buttonsResponseMessage.selectedButtonId`: o `id` do botão tocado, como definido no envio.
+- `message.buttonsResponseMessage.selectedDisplayText`: o texto exibido do botão.
+- `message.buttonsResponseMessage.contextInfo.stanzaId`: o id da mensagem com botões original.
+
+<Note>
+Em instâncias não oficiais, o bloco `buttonsResponseMessage` pode trazer também
+campos nativos do provedor, que variam com o aplicativo do contato
+(`selectedButtonID`, `selectedIndex`, `type`, `contextInfo.stanzaID`). Leia
+`selectedButtonId`, `selectedDisplayText` e `contextInfo.stanzaId`, que vêm
+sempre.
+</Note>
 
 ### Estado de entrega da mensagem
 
